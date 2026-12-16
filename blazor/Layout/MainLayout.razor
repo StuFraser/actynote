@@ -1,0 +1,117 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AiSettingsState AiState
+@inject AuthSettingsHolder Auth
+@inject NavigationManager Navigation
+@inject LookupRequestState LookupRequests
+
+<div class="app">
+    @if (!IsLandingPage)
+    {
+        <header class="app-banner">
+            <a class="app-brand" href="" aria-label="Actynote home">
+                <img src="images/banner.png" alt="Actynote — From information to action" />
+            </a>
+            @if (!IsHelpPage)
+            {
+            <div class="banner-actions">
+                @if (IsWorkspacePage)
+                {
+                    <button type="button" class="primary toolbar-new" @onclick="RequestNewWorkspace" title="Start a new workspace">+ New</button>
+                    <div class="global-find">
+                        <button type="button" class="icon-button" aria-label="Find workspace or note" title="Find workspace or note"
+                                aria-expanded="@_findOpen" @onclick="ToggleFind">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                        </button>
+                        @if (_findOpen)
+                        {
+                            <div class="global-find-backdrop" @onclick="CloseFind"></div>
+                            <form class="lookup global-find-popover" @onsubmit="DoLookup" @onclick:stopPropagation="true">
+                                <input type="search" aria-label="Go to a workspace or note by code" placeholder="Go to W-… or N-…" maxlength="12"
+                                       @bind="_lookupText" @bind:event="oninput" />
+                            </form>
+                        }
+                    </div>
+                }
+                @if (!Auth.Settings.IsEnabled)
+                {
+                    <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI settings">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 15 .08.08a1.8 1.8 0 1 1-2.55 2.55l-.08-.08a1.8 1.8 0 0 0-3.06 1.27v.23a1.8 1.8 0 1 1-3.6 0v-.12a1.8 1.8 0 0 0-3.07-1.27l-.08.08a1.8 1.8 0 1 1-2.55-2.55l.08-.08a1.8 1.8 0 0 0-1.27-3.06h-.23a1.8 1.8 0 1 1 0-3.6h.12a1.8 1.8 0 0 0 1.27-3.07l-.08-.08a1.8 1.8 0 1 1 2.55-2.55l.08.08a1.8 1.8 0 0 0 3.06-1.27v-.23a1.8 1.8 0 1 1 3.6 0v.12a1.8 1.8 0 0 0 3.07 1.27l.08-.08a1.8 1.8 0 1 1 2.55 2.55l-.08.08a1.8 1.8 0 0 0 1.27 3.06h.23a1.8 1.8 0 1 1 0 3.6h-.12A1.8 1.8 0 0 0 19.4 15Z"/></svg>
+                    </button>
+                    <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Integrations (GitHub, Jira, Trello, Azure DevOps)" aria-label="Integrations">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="m8.1 8.1 2.2 6.2m5.6-6.2-2.2 6.2"/></svg>
+                    </button>
+                    <AccountMenu />
+                }
+                else
+                {
+                    <AuthorizeView>
+                        <Authorized>
+                            <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI settings">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 15 .08.08a1.8 1.8 0 1 1-2.55 2.55l-.08-.08a1.8 1.8 0 0 0-3.06 1.27v.23a1.8 1.8 0 1 1-3.6 0v-.12a1.8 1.8 0 0 0-3.07-1.27l-.08.08a1.8 1.8 0 1 1-2.55-2.55l.08-.08a1.8 1.8 0 0 0-1.27-3.06h-.23a1.8 1.8 0 1 1 0-3.6h.12a1.8 1.8 0 0 0 1.27-3.07l-.08-.08a1.8 1.8 0 1 1 2.55-2.55l.08.08a1.8 1.8 0 0 0 3.06-1.27v-.23a1.8 1.8 0 1 1 3.6 0v.12a1.8 1.8 0 0 0 3.07 1.27l.08-.08a1.8 1.8 0 1 1 2.55 2.55l-.08.08a1.8 1.8 0 0 0 1.27 3.06h.23a1.8 1.8 0 1 1 0 3.6h-.12A1.8 1.8 0 0 0 19.4 15Z"/></svg>
+                            </button>
+                            <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Integrations (GitHub, Jira, Trello, Azure DevOps)" aria-label="Integrations">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="m8.1 8.1 2.2 6.2m5.6-6.2-2.2 6.2"/></svg>
+                            </button>
+                            <AccountMenu />
+                        </Authorized>
+                    </AuthorizeView>
+                }
+                <a class="icon-button" href="help" target="_blank" rel="noopener" title="Help (opens in a new tab)" aria-label="Help">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.3 1.75c-1.05 1.05-1.9 1.4-1.9 3.25M12 17.5h.01"/></svg>
+                </a>
+            </div>
+            }
+        </header>
+    }
+    <main>
+        @Body
+    </main>
+</div>
+
+<DialogHost />
+
+@if (_aiSettings)
+{
+    <AiSettingsDialog OnClose="CloseAiSettings" />
+}
+
+@if (_integrations)
+{
+    <IntegrationsDialog OnClose="() => _integrations = false" />
+}
+
+@code {
+    private bool _aiSettings, _integrations, _findOpen;
+    private string CurrentPath => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].Trim('/');
+    private bool IsLandingPage => string.IsNullOrEmpty(CurrentPath);
+    private bool IsWorkspacePage => CurrentPath.Equals("app", StringComparison.OrdinalIgnoreCase);
+    private bool IsHelpPage => CurrentPath.Equals("help", StringComparison.OrdinalIgnoreCase);
+    private string _lookupText = "";
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        _ = InvokeAsync(StateHasChanged);
+
+    private void CloseAiSettings()
+    {
+        _aiSettings = false;
+        AiState.NotifyChanged();
+    }
+
+    private void ToggleFind() => _findOpen = !_findOpen;
+    private void CloseFind() => _findOpen = false;
+    private void RequestNewWorkspace() => LookupRequests.RequestNewWorkspace();
+
+    private void DoLookup()
+    {
+        var code = _lookupText.Trim();
+        if (code.Length == 0) return;
+        LookupRequests.Request(code);
+        _lookupText = "";
+        _findOpen = false;
+    }
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

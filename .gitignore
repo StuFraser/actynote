@@ -1,0 +1,22 @@
+/design-notes
+
+# Build output
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Local settings (secrets) – copy local.settings.sample.json
+local.settings.json
+
+
+# Marketing notes (private)
+marketing/
+
+# Benchmark harness: local config (may hold keys) and results
+tools/Actynote.Bench/bench.json
+bench-results/
+
+# macOS Finder metadata
+.DS_Store

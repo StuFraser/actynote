@@ -1,0 +1,352 @@
+@inject ActynoteApi Api
+@inject DialogService Dialogs
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<div class="dialog-backdrop" @onclick="Close">
+    <div class="dialog ai-dialog" role="dialog" aria-modal="true" aria-labelledby="int-title" @onclick:stopPropagation="true">
+        <h2 id="int-title">Integrations</h2>
+
+        @if (_error is not null)
+        {
+            <p class="warning error" role="alert">@_error</p>
+        }
+
+        @if (_view == View.List)
+        {
+            <p class="muted">
+                Connect the tools you push notes to. Connections are private to your account; tokens are encrypted on the server and never shown again.
+            </p>
+
+            @if (_loading)
+            {
+                <p class="muted">Loading…</p>
+            }
+            else if (_connections.Count == 0)
+            {
+                <p class="empty-hint">No connections yet.</p>
+            }
+
+            @foreach (var c in _connections)
+            {
+                var def = IntegrationCatalog.Get(c.Platform);
+                <div class="provider-card">
+                    <div class="provider-head">
+                        <div>
+                            <strong>@c.Name</strong> <span class="chip">@def.Name</span>
+                            <div class="muted small">@Summary(c, def)</div>
+                        </div>
+                        <div class="provider-actions">
+                            <button type="button" class="secondary" @onclick="() => Edit(c)">Edit</button>
+                            <button type="button" class="secondary" @onclick="() => Remove(c)">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="dialog-actions">
+                <button type="button" class="secondary" @onclick="StartAdd">＋ Add connection</button>
+                <button type="button" class="primary" @onclick="Close">Done</button>
+            </div>
+        }
+        else if (_view == View.Pick)
+        {
+            <h3>Choose a platform</h3>
+            @foreach (var p in IntegrationCatalog.All.Where(p => !p.Hidden))
+            {
+                <button type="button" class="provider-card platform-pick" @onclick="() => StartForm(p, null)">
+                    <strong>@p.Name</strong>
+                    <span class="muted small">@p.Description</span>
+                </button>
+            }
+            <div class="dialog-actions">
+                <button type="button" class="secondary" @onclick="BackToList">Cancel</button>
+            </div>
+        }
+        else
+        {
+            <h3>@(_editing is null ? "Add" : "Edit") @_def!.Name <span class="muted small">connection</span></h3>
+            @if (_def.HelpUrl is not null && !_def.UsesOAuth)
+            {
+                <p class="muted small">Need a token? <a href="@_def.HelpUrl" target="_blank" rel="noopener noreferrer">Open @_def.Name's token page</a>.</p>
+            }
+
+            <label for="int-name">Name</label>
+            <input id="int-name" type="text" maxlength="@IntegrationValidation.MaxName" @bind="_name" @bind:event="oninput" disabled="@_busy"
+                   placeholder="@($"e.g. {_def.Name} – my project")" />
+
+            RenderFragment<FieldDef> fieldUi = f => @<div>
+                    <label for="@FieldId(f)">@f.Label @if (!f.Required) { <span class="muted small">(optional)</span> }</label>
+                    @if (f.IsSecret && HasStoredSecret(f) && !_replace.Contains(f.Key))
+                    {
+                        <div class="dialog-row">
+                            <span class="muted">A value is saved.</span>
+                            <button type="button" class="link" @onclick="() => _replace.Add(f.Key)">Replace</button>
+                            @if (!f.Required) { <button type="button" class="link" @onclick="() => ClearSecret(f)">Remove</button> }
+                        </div>
+                    }
+                    else
+                    {
+                        <input id="@FieldId(f)" type="@(f.IsSecret ? "password" : "text")" autocomplete="off" disabled="@_busy"
+                               maxlength="@(f.IsSecret ? IntegrationValidation.MaxSecret : IntegrationValidation.MaxValue)"
+                               value="@Value(f)" @oninput="e => SetValue(f, e.Value)"
+                               placeholder="@(f.Placeholder ?? f.Default)" />
+                    }
+                    @if (_def?.Platform == IntegrationPlatform.Webhook && f.Key == "signingSecret")
+                    {
+                        <div class="dialog-row">
+                            <button type="button" class="secondary" @onclick="() => GenerateWebhookSecret(f)" disabled="@_busy">Generate</button>
+                            <button type="button" class="secondary" @onclick="() => CopyWebhookSecret(f)" disabled="@(_busy || string.IsNullOrEmpty(Value(f)))">@(_secretCopied ? "Copied ✓" : "Copy to clipboard")</button>
+                        </div>
+                        <span class="muted small">Copy and save this value somewhere safe before saving the connection. Actynote cannot show it again; you can replace it with a new one.</span>
+                    }
+                    @if (f.Help is not null) { <span class="muted small">@f.Help</span> }
+                </div>;
+
+            @if (_def.UsesOAuth)
+            {
+                <div class="connect-box">
+                    <button type="button" class="@(_editing is null ? "primary" : "secondary")" @onclick="ConnectOAuth"
+                            disabled="@(_busy || _connecting || string.IsNullOrWhiteSpace(_name) || !OAuthConfigured)">
+                        @(_connecting ? $"Waiting for {ProviderName}…" : _busy ? "Connecting…" : _editing is null ? $"Connect with {ProviderName}" : "Reconnect")
+                    </button>
+                    @if (_connecting) { <button type="button" class="link" @onclick="CancelConnect">Cancel</button> }
+                    @if (_editing is not null && !_connecting) { <span class="ok-text">Connected.</span> }
+                    @if (!OAuthConfigured)
+                    {
+                        <p class="warning error">
+                            Actynote isn't set up for @_def.Name yet. Whoever runs it needs to set <code>@OAuthSetting</code>
+                            (@(IsPlanner ? "the application id of the Microsoft Entra app registration" : "the OAuth client id of the Trello Power-Up")).
+                        </p>
+                    }
+                    else if (string.IsNullOrWhiteSpace(_name))
+                    {
+                        <p class="muted small">Give the connection a name first.</p>
+                    }
+                    <p class="muted small">
+                        Opens @ProviderName in a pop-up where you approve access for your account@(IsPlanner ? " (a work or school account; Planner isn't available on personal Microsoft accounts)" : ""). Actynote never sees your @ProviderName password,
+                        and you can revoke access from your @(IsPlanner ? "Microsoft account's app permissions" : "Trello settings") at any time.
+                    </p>
+                </div>
+            }
+
+            @foreach (var f in _def.Fields) { @fieldUi(f) }
+
+            <div class="dialog-actions">
+                <button type="button" class="secondary" @onclick="BackToList" disabled="@_busy">Cancel</button>
+                @if (!_def.UsesOAuth || _editing is not null)
+                {
+                    <button type="button" class="primary" @onclick="Save" disabled="@(_busy || IntegrationValidation.Validate(BuildRequest(), _editing?.SecretsSet) is not null)">
+                        @(_busy ? "Saving…" : "Save")
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private enum View { List, Pick, Form }
+
+    private readonly CancellationTokenSource _cts = new();
+    private View _view = View.List;
+    private List<IntegrationDto> _connections = [];
+    private bool _loading = true, _busy;
+    private string? _error;
+
+    private PlatformDef? _def;
+    private IntegrationDto? _editing;
+    private string _name = "";
+    private readonly Dictionary<string, string> _values = [];
+    private readonly HashSet<string> _replace = [];     // stored secrets the user chose to overwrite
+    private readonly HashSet<string> _clear = [];       // stored optional secrets the user chose to remove
+    private bool _secretCopied;
+
+    // Trello "Connect": the PKCE verifier and state live only here, for the one sign-in in progress.
+    private TrelloConnectInfoDto _trello = new(false, null);
+    private PlannerConnectInfoDto _planner = new(false, null);
+    private bool IsPlanner => _def?.Platform == IntegrationPlatform.Planner;
+    private bool OAuthConfigured => IsPlanner ? _planner.Configured : _trello.Configured;
+    private string ProviderName => IsPlanner ? "Microsoft" : "Trello";
+    private string OAuthSetting => IsPlanner ? "Planner__ClientId" : "Trello__ClientId";
+    private DotNetObjectReference<IntegrationsDialog>? _self;
+    private bool _connecting;
+    private string _verifier = "", _state = "", _redirect = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _self = DotNetObjectReference.Create(this);
+        try { _trello = await Api.GetTrelloConnectInfoAsync(_cts.Token); } catch (ApiException) { /* Connect stays disabled with an explanation */ }
+        try { _planner = await Api.GetPlannerConnectInfoAsync(_cts.Token); } catch (ApiException) { }
+        await Reload();
+        _loading = false;
+    }
+
+    private async Task Reload()
+    {
+        try { _connections = await Api.GetIntegrationsAsync(_cts.Token); }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private Task Close() => _busy ? Task.CompletedTask : OnClose.InvokeAsync();
+
+    private void BackToList() { _view = View.List; _error = null; }
+
+    private void StartAdd() { _error = null; _view = View.Pick; }
+
+    private void Edit(IntegrationDto c) => StartForm(IntegrationCatalog.Get(c.Platform), c);
+
+    private void StartForm(PlatformDef def, IntegrationDto? existing)
+    {
+        _error = null;
+        _def = def;
+        _editing = existing;
+        _name = existing?.Name ?? "";
+        _values.Clear(); _replace.Clear(); _clear.Clear();
+        _secretCopied = false;
+        _connecting = false;
+        foreach (var f in def.Fields.Where(f => !f.IsSecret))
+            _values[f.Key] = existing is not null ? existing.Settings.GetValueOrDefault(f.Key, "") : f.Default ?? "";
+        _view = View.Form;
+    }
+
+    private void SetValue(FieldDef f, object? v)
+    {
+        _values[f.Key] = v?.ToString() ?? string.Empty;
+        if (f.Key == "signingSecret") _secretCopied = false;
+    }
+
+    private async Task GenerateWebhookSecret(FieldDef f)
+    {
+        _error = null;
+        _values[f.Key] = await JS.InvokeAsync<string>("actynote.generateWebhookSecret");
+        _secretCopied = false;
+    }
+
+    private async Task CopyWebhookSecret(FieldDef f)
+    {
+        _error = null;
+        if (string.IsNullOrEmpty(Value(f))) return;
+        try
+        {
+            _secretCopied = await JS.InvokeAsync<bool>("actynote.copyText", Value(f));
+            if (!_secretCopied) _error = "Couldn't copy the signing secret. Select it and copy it manually.";
+        }
+        catch (JSException) { _error = "Couldn't copy the signing secret. Select it and copy it manually."; }
+    }
+
+    private static string FieldId(FieldDef f) => $"int-f-{f.Key}";
+
+    private string Value(FieldDef f) => _values.GetValueOrDefault(f.Key, "");
+
+    private bool HasStoredSecret(FieldDef f) => _editing?.SecretsSet.Contains(f.Key) == true && !_clear.Contains(f.Key);
+
+    private void ClearSecret(FieldDef f) { _clear.Add(f.Key); _values[f.Key] = ""; }
+
+    /// <summary>Secrets the user didn't touch are left out, which tells the server to keep what it has.</summary>
+    private IntegrationRequest BuildRequest()
+    {
+        var values = new Dictionary<string, string?>();
+        foreach (var f in _def!.Fields)
+        {
+            if (!f.IsSecret) { values[f.Key] = Value(f); continue; }
+            var stored = _editing?.SecretsSet.Contains(f.Key) == true;
+            if (stored && !_replace.Contains(f.Key) && !_clear.Contains(f.Key)) continue;   // keep
+            values[f.Key] = Value(f);                                                       // "" clears
+        }
+        return new IntegrationRequest(_def.Platform, _name, values);
+    }
+
+    private async Task ConnectOAuth()
+    {
+        _error = null;
+        var clientId = IsPlanner ? _planner.ClientId : _trello.ClientId;
+        if (string.IsNullOrEmpty(clientId)) { _error = $"Actynote isn't set up for {_def!.Name} yet ({OAuthSetting})."; return; }
+        _verifier = Pkce.NewVerifier();
+        _state = Pkce.NewState();
+        _redirect = Navigation.BaseUri + TrelloAuth.CallbackPage;   // one callback page serves every provider
+        _connecting = true;
+        var challenge = Pkce.Challenge(_verifier);
+        var url = IsPlanner ? PlannerAuth.AuthorizeUrl(clientId, _redirect, _state, challenge) : TrelloAuth.AuthorizeUrl(clientId, _redirect, _state, challenge);
+        await JS.InvokeVoidAsync("actynote.connectTrello", url, _self);
+    }
+
+    private async Task CancelConnect()
+    {
+        _connecting = false;
+        _verifier = ""; _state = "";
+        await JS.InvokeVoidAsync("actynote.cancelTrello");
+    }
+
+    [JSInvokable]
+    public Task OnTrelloResult(string? code, string? state, string? error, string? reason) => InvokeAsync(async () =>
+    {
+        _connecting = false;
+        if (code is null)
+        {
+            _error = error is not null ? $"{ProviderName} didn't approve the connection: {error}"
+                : reason switch
+                {
+                    "blocked" => "Your browser blocked the pop-up. Allow pop-ups for this site and try again.",
+                    "invalid" => $"{ProviderName} sent back something unexpected. Try again.",
+                    _ => $"The connection wasn't approved in time. If {ProviderName}'s window showed an error about the redirect or callback, make sure {_redirect} is registered as a {(IsPlanner ? "redirect URI on the Entra app registration" : "callback URL on the Trello OAuth client")}.",
+                };
+            StateHasChanged();
+            return;
+        }
+        if (state != _state)
+        {
+            _error = "The sign-in didn't match the one that was started, so it was ignored. Try again.";
+            StateHasChanged();
+            return;
+        }
+
+        var name = _name.Trim();
+        var verifier = _verifier;
+        _verifier = ""; _state = "";   // single use
+        await Run(async () =>
+        {
+            if (IsPlanner) await Api.ConnectPlannerAsync(new PlannerConnectRequest(name, code, verifier, _redirect, _editing?.Id), _cts.Token);
+            else await Api.ConnectTrelloAsync(new TrelloConnectRequest(name, code, verifier, _redirect, _editing?.Id), _cts.Token);
+            await Reload();
+            _view = View.List;
+        });
+        StateHasChanged();
+    });
+
+    private async Task Save()
+    {
+        var request = BuildRequest();
+        await Run(async () =>
+        {
+            if (_editing is null) await Api.CreateIntegrationAsync(request, _cts.Token);
+            else await Api.UpdateIntegrationAsync(_editing.Id, request, _cts.Token);
+            await Reload();
+            _view = View.List;
+        });
+    }
+
+    private async Task Remove(IntegrationDto c)
+    {
+        if (!await Dialogs.ConfirmAsync("Delete connection", $"Delete “{c.Name}”? Its saved token is removed. Things already pushed to {IntegrationCatalog.Get(c.Platform).Name} are not affected.", "Delete", danger: true)) return;
+        await Run(async () => { await Api.DeleteIntegrationAsync(c.Id, _cts.Token); await Reload(); });
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        _busy = true; _error = null;
+        try { await action(); }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    /// <summary>The non-secret identifying fields, e.g. "me / repo".</summary>
+    private static string Summary(IntegrationDto c, PlatformDef def) => def.UsesOAuth ? "Signed in with " + def.Name :
+        string.Join(" · ", def.Fields.Where(f => !f.IsSecret && f.Required)
+            .Select(f => c.Settings.GetValueOrDefault(f.Key)).Where(v => !string.IsNullOrEmpty(v)));
+
+    public void Dispose() { _cts.Cancel(); _cts.Dispose(); _self?.Dispose(); }
+}

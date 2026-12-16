@@ -1,0 +1,1113 @@
+@page "/app"
+@attribute [Authorize]
+@implements IDisposable
+@inject ActynoteApi Api
+@inject IJSRuntime JS
+@inject AiSettingsState AiState
+@inject DialogService Dialogs
+@inject LookupRequestState LookupRequests
+
+<PageTitle>Actynote</PageTitle>
+
+@if (_error is not null)
+{
+    <div class="banner-error" role="alert">
+        <span>@_error</span>
+        <button type="button" class="link" @onclick="() => _error = null">Dismiss</button>
+    </div>
+}
+
+<div class="workspace">
+    <section class="panel source-panel" aria-label="Source">
+        <header class="panel-header">
+            <button type="button" class="controls-toggle" aria-label="@(_controlsOpen ? "Close source controls" : "Open source controls")"
+                    aria-expanded="@_controlsOpen" @onclick="ToggleControls">☰</button>
+            <select class="workspace-picker" aria-label="Workspace" value="@(_workspace?.Id.ToString() ?? "")" @onchange="OnWorkspaceChosen"
+                    @oncontextmenu="ShowWorkspaceMenu" @oncontextmenu:preventDefault="true"
+                    disabled="@(IsExtracting || _saving)">
+                @if (_workspace is null)
+                {
+                    <option value="">@(_list.Count == 0 ? "No workspaces" : "Select a workspace…")</option>
+                }
+                @foreach (var w in _list)
+                {
+                    <option value="@w.Id">@(w.IsArchived ? "📦 " : "")@w.Title (@w.ActionItemCount) · @w.UpdatedAt.ToLocalTime().ToString("d MMM HH:mm")</option>
+                }
+            </select>
+        </header>
+        <div class="source-controls @(_controlsOpen ? "controls-open" : "")">
+          <div class="source-controls-flyout" aria-label="Source controls" inert="@(!_controlsOpen)">
+            @if (_workspace is not null)
+            {
+                <div class="workspace-actions" aria-label="Workspace actions">
+                    <button type="button" class="primary" @onclick="ConfirmReextract" disabled="@(_workspace.IsArchived || IsExtracting)">Extract</button>
+                    <button type="button" class="secondary" @onclick="StartRename" disabled="@(IsExtracting || _saving || _renaming)">Rename</button>
+                    <button type="button" class="secondary" @onclick="OpenReplace" disabled="@(_workspace.IsArchived || IsExtracting)">Replace Source</button>
+                    <button type="button" class="secondary" @onclick="ToggleArchive" disabled="@(IsExtracting || _saving)"
+                            title="@(_workspace.IsArchived ? "Restore this workspace to the active list" : "Hide this workspace from the active list")">
+                        @(_workspace.IsArchived ? "Unarchive" : "Archive")
+                    </button>
+                </div>
+            }
+            @if (_renaming && _workspace is not null)
+            {
+                <div class="rename-tools">
+                    <input class="rename-input" aria-label="Workspace name" maxlength="200" @bind="_renameText" @bind:event="oninput" @onkeydown="OnRenameKey" />
+                    <button type="button" class="primary small" @onclick="SaveRename" disabled="@(_saving || string.IsNullOrWhiteSpace(_renameText))">Save</button>
+                    <button type="button" class="secondary small" @onclick="() => _renaming = false" disabled="@_saving">Cancel</button>
+                </div>
+            }
+            @if (_workspace is not null)
+            {
+                <section class="extraction-options" aria-labelledby="extraction-options-heading">
+                    <h3 id="extraction-options-heading">Extraction Options</h3>
+                    <label class="extraction-setting">
+                        <span>Model</span>
+                        <select class="model-picker" aria-label="AI model for extraction" title="Model used for the next extraction" @bind="ChosenModel" disabled="@(IsExtracting || _workspace.IsArchived)">
+                            <option value="">@DefaultModelLabel</option>
+                            @foreach (var m in _models) { <option value="@m.Id">@m.Label</option> }
+                        </select>
+                    </label>
+                    <label class="extraction-setting">
+                        <span>Merging</span>
+                        <select class="model-picker" aria-label="Duplicate merging for extraction" title="How readily the consolidation pass merges duplicate notes." @bind="ChosenMergeLevel" disabled="@(IsExtracting || _workspace.IsArchived)">
+                            <option value="@nameof(MergeLevel.Low)">Low</option>
+                            <option value="@nameof(MergeLevel.Medium)">Balanced</option>
+                            <option value="@nameof(MergeLevel.Aggressive)">Aggressive</option>
+                        </select>
+                    </label>
+                    <label class="extraction-setting">
+                        <span>Detail</span>
+                        <select class="model-picker" aria-label="Extraction detail" title="Low is concise; High captures smaller follow-ups and dependencies." @bind="ChosenDetail" disabled="@(IsExtracting || _workspace.IsArchived)">
+                            <option value="@nameof(ExtractionDetail.Brief)">Low</option>
+                            <option value="@nameof(ExtractionDetail.Balanced)">Medium</option>
+                            <option value="@nameof(ExtractionDetail.Detailed)">High</option>
+                        </select>
+                    </label>
+                </section>
+                @if (_workspace.IsArchived)
+                {
+                    <span class="muted archived-note">Archived workspaces are read-only. Unarchive to extract or replace the source.</span>
+                }
+            }
+          </div>
+        </div>
+        @if (_loading)
+        {
+            <p class="muted pad">Loading…</p>
+        }
+        else if (_workspace is null)
+        {
+            <p class="muted pad">@(_list.Count == 0 ? "No source yet. Add a document to extract action points." : "Pick a workspace above, or start a new one.")</p>
+        }
+        else
+        {
+            <div class="source-content">
+                <SourcePane Text="@_workspace.SourceText" Highlights="_highlights" AllowCreate="CanEdit" OnCreateFromSelection="NewFromSelection" />
+            </div>
+        }
+
+    </section>
+
+    <div class="right-column">
+        <section class="panel notes-panel @(_drag.DropTarget == UncategorisedTarget ? "drop-over" : "")" aria-label="Uncategorised action items"
+                 @ondragover="() => OnDragOverTarget(UncategorisedTarget)" @ondragover:preventDefault="@(_drag.IsDragging)"
+                 @ondragleave="() => ClearDropTarget(UncategorisedTarget)"
+                 @ondrop="() => DropOn(null)" @ondrop:preventDefault="true">
+            <header class="panel-header">
+                <h2>Uncategorised</h2>
+                @if (IsExtracting)
+                {
+                    <button type="button" class="status running as-button" @onclick="() => _progressHidden = false" title="Show progress">@ProgressText@(_connectionLost ? " · connection lost, retrying…" : "")</button>
+                }
+                else if (_run?.Status == ExtractionRunStatus.Cancelled)
+                {
+                    <span class="status">Extraction cancelled</span>
+                }
+                else if (_run?.Status == ExtractionRunStatus.Failed)
+                {
+                    <span class="status failed" title="@_run.Error">Extraction failed</span>
+                }
+                else if (_run?.Status == ExtractionRunStatus.Succeeded)
+                {
+                    <span class="status ok" title="@_run.Warnings">
+                        @_run.ActionItemCount found@(string.IsNullOrEmpty(_run.Model) ? "" : $" · {_run.Model}")@(_run.PromptTokens is int p ? $" · {p:N0} prompt tokens" : "")@(string.IsNullOrEmpty(_run.Warnings) ? "" : " · warnings")
+                    </span>
+                }
+                <button type="button" class="secondary share-btn" @onclick="() => OpenShare(0)" disabled="@(_workspace is null || ShareableCount == 0)"
+                        title="Share notes by email">✉ Share</button>
+            </header>
+            @if (_run?.Status == ExtractionRunStatus.Failed && !string.IsNullOrWhiteSpace(_run.Error))
+            {
+                <div class="extraction-error" role="alert">
+                    <strong>The extraction couldn’t finish.</strong>
+                    <p>@_run.Error</p>
+                </div>
+            }
+            @if (_actions.Count > 0)
+            {
+                <div class="filter-bar" role="search" aria-label="Filter action items">
+                    <label>
+                        Party
+                        <select @bind="OwnerFilter">
+                            <option value="">All (@_actions.Count)</option>
+                            @foreach (var (name, count) in Owners)
+                            {
+                                <option value="@name">@name (@count)</option>
+                            }
+                            @if (_actions.Any(a => string.IsNullOrWhiteSpace(a.Owner)))
+                            {
+                                <option value="@Unassigned">Unassigned (@_actions.Count(a => string.IsNullOrWhiteSpace(a.Owner)))</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        Deadline
+                        <select @bind="DueFilter">
+                            <option value="">Any</option>
+                            <option value="with">With deadline (@_actions.Count(HasDue))</option>
+                            <option value="without">No deadline (@_actions.Count(a => !HasDue(a)))</option>
+                        </select>
+                    </label>
+                    <label>
+                        Duplicates
+                        <select @bind="DupFilter">
+                            <option value="">Any</option>
+                            <option value="only">Possible duplicates (@_actions.Count(IsPossibleDup))</option>
+                        </select>
+                    </label>
+                    <span class="swatch-key" title="Notes with a deadline are yellow"><span class="swatch"></span>deadline</span>
+                    @if (FiltersActive)
+                    {
+                        <button type="button" class="link" @onclick="ResetFilters">Clear filters</button>
+                    }
+                    <span class="muted filter-count">Showing @VisibleUncategorised.Count of @_actions.Count(a => a.CategoryId is null)</span>
+                </div>
+            }
+            <NoteGrid Notes="VisibleUncategorised" CanEdit="CanEdit" SelectedId="_selectedId" Drag="_drag"
+                      MergedCountOf="MergedCountOf"
+                      OnSelect="Select" OnOpen="OpenItem" OnNoteMenu="m => ShowNoteMenu(m.Item, m.Args)" OnPaneMenu="e => ShowPaneMenu(null, e)"
+                      OnDragStart="StartDrag" OnDragEnd="EndDrag" OnDragEnterNote="NoteDragEnter" OnDragLeaveNote="NoteDragLeave" OnDropNote="DropOnNote">
+                @if (!IsExtracting && _workspace is not null && _actions.Count == 0)
+                {
+                    <p class="muted">No action items yet.</p>
+                }
+                else if (_actions.Count > 0 && VisibleUncategorised.Count == 0)
+                {
+                    <p class="muted">No notes match the current filters.</p>
+                }
+            </NoteGrid>
+        </section>
+
+        <section class="panel categories-panel @(_drag.DropTarget == BodyTarget ? "drop-over" : "")" aria-label="Categories">
+            <nav class="category-tabs" aria-label="Categories" role="tablist">
+                @foreach (var c in _categories)
+                {
+                    var active = c.Id == ActiveCategory?.Id;
+                    <button type="button" role="tab" aria-selected="@active"
+                            class="tab @(active ? "active" : "") @(_drag.DropTarget == c.Id.ToString() ? "drop-over" : "")"
+                            style="--tab-accent: @AccentVar(c)"
+                            @onclick="() => _activeCategoryId = c.Id"
+                            @ondblclick="() => OpenCategoryEdit(c)"
+                            @ondragover="() => OnDragOverTarget(c.Id.ToString())" @ondragover:preventDefault="@(_drag.IsDragging)"
+                            @ondragenter="() => OnDragOverTarget(c.Id.ToString())"
+                            @ondragleave="() => ClearDropTarget(c.Id.ToString())"
+                            @ondrop="() => DropOn(c.Id)" @ondrop:preventDefault="true"
+                            title="Double-click to edit">
+                        @c.Name <span class="tab-count">@CountIn(c)</span>
+                    </button>
+                }
+                @if (_categories.Count == 0)
+                {
+                    <span class="tab placeholder">No categories yet</span>
+                }
+                <span class="tab-spacer"></span>
+                @if (ActiveCategory is not null || CanEdit)
+                {
+                    <div class="category-actions" aria-label="Category actions">
+                        @if (ActiveCategory is not null)
+                        {
+                            <button type="button" class="icon-button" title="Push this category to a connected tool…" aria-label="Push this category to an integration"
+                                    disabled="@(InActive.All(a => a.MergedIntoId is not null))" @onclick="() => _pushOpen = true">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5"/><path d="M5 12v8h14v-8"/></svg>
+                            </button>
+                            <ExportMenu WorkspaceTitle="@(_workspace?.Title ?? "")" ScopeName="@ActiveCategory.Name" Notes="InActive"
+                                        OnEmail="() => OpenShare(1 + _categories.IndexOf(ActiveCategory))" />
+                        }
+                        @if (CanEdit)
+                        {
+                            <button type="button" class="icon-button" title="Add category" aria-label="Add category" @onclick="OpenCategoryNew">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                            </button>
+                            @if (ActiveCategory is not null)
+                            {
+                                <button type="button" class="icon-button" title="Edit category" aria-label="Edit category" @onclick="() => OpenCategoryEdit(ActiveCategory)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20Z"/></svg>
+                                </button>
+                                <button type="button" class="icon-button danger" title="Delete category" aria-label="Delete category" @onclick="() => DeleteCategory(ActiveCategory)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                                </button>
+                            }
+                        }
+                    </div>
+                }
+            </nav>
+            <NoteGrid Notes="InActive" CssClass="category-body" CanEdit="CanEdit" SelectedId="_selectedId" Drag="_drag"
+                      MergedCountOf="MergedCountOf"
+                      OnSelect="Select" OnOpen="OpenItem" OnNoteMenu="m => ShowNoteMenu(m.Item, m.Args)" OnPaneMenu="e => ShowPaneMenu(ActiveCategory?.Id, e)"
+                      OnDragStart="StartDrag" OnDragEnd="EndDrag" OnDragEnterNote="NoteDragEnter" OnDragLeaveNote="NoteDragLeave" OnDropNote="DropOnNote"
+                      OnDragOverGrid="() => OnDragOverTarget(BodyTarget)" PreventDragOverDefault="@(_drag.IsDragging && ActiveCategory is not null)"
+                      OnDragLeaveGrid="() => ClearDropTarget(BodyTarget)"
+                      OnDropOnGrid="() => DropOn(ActiveCategory?.Id)" PreventDropDefault="true">
+                @if (ActiveCategory is null)
+                {
+                    <p class="muted empty-hint">@(_workspace is null ? "Open a workspace to add categories." : "Add a category with ＋, then drag notes onto it.")</p>
+                }
+                else if (InActive.Count == 0)
+                {
+                    <p class="muted empty-hint">Drag notes here to put them in “@ActiveCategory.Name”.</p>
+                }
+            </NoteGrid>
+        </section>
+    </div>
+</div>
+
+@if (IsExtracting && !_progressHidden && _run is not null)
+{
+    <ExtractionProgressDialog Run="_run" Cancelling="_cancelling" ConnectionLost="_connectionLost" OnHide="() => _progressHidden = true" OnCancel="CancelExtraction" />
+}
+
+@if (_workspaceMenu)
+{
+    <div class="context-backdrop" @onclick="CloseWorkspaceMenu" @oncontextmenu="CloseWorkspaceMenu" @oncontextmenu:preventDefault="true"></div>
+    <div class="context-menu" role="menu" aria-label="Workspace options" style="left:@(_workspaceMenuX)px; top:@(_workspaceMenuY)px" @onkeydown="OnWorkspaceMenuKeyDown">
+        <button type="button" role="menuitemcheckbox" aria-checked="@_showArchived" @onclick="ToggleShowArchivedFromMenu">
+            @(_showArchived ? "✓ Show archived" : "Show archived")
+        </button>
+    </div>
+}
+
+@if (_paneMenu)
+{
+    <div class="context-backdrop" @onclick="CloseNoteMenu" @oncontextmenu="CloseNoteMenu" @oncontextmenu:preventDefault="true"></div>
+    <div class="context-menu" role="menu" aria-label="Notes" style="left:@(_menuX)px; top:@(_menuY)px" @onkeydown="OnMenuKeyDown">
+        <button type="button" role="menuitem" @ref="_menuFirst" @onclick="AddFromMenu">Add action item</button>
+    </div>
+}
+
+@if (_menuItem is not null)
+{
+    <div class="context-backdrop" @onclick="CloseNoteMenu" @oncontextmenu="CloseNoteMenu" @oncontextmenu:preventDefault="true"></div>
+    <div class="context-menu" role="menu" aria-label="Note actions" style="left:@(_menuX)px; top:@(_menuY)px" @onkeydown="OnMenuKeyDown">
+        <button type="button" role="menuitem" @ref="_menuFirst" @onclick="EditFromMenu">@(CanEdit ? "Edit" : "View details")</button>
+        <button type="button" role="menuitem" class="danger" disabled="@(!CanEdit)" @onclick="DeleteFromMenu">Delete</button>
+    </div>
+}
+
+@if (_creating)
+{
+    <ActionItemDialog IsNew="true" Item="_newItem" Busy="_editSaving" Error="@_editError" Categories="_categories"
+                      OnSave="SaveNewItem" OnCancel="() => _creating = false" />
+}
+
+@if (_editing is not null)
+{
+    <ActionItemDialog Item="_editing" ReadOnly="_workspace?.IsArchived == true" Busy="_editSaving" Error="@_editError"
+                      Linked="LinkedFor(_editing)" Merged="MergedOf(_editing)" Categories="_categories"
+                      OnMerge="MergeItems" OnUnmerge="UnmergeItem" OnNotDuplicate="DismissDuplicate"
+                      OnSave="SaveItem" OnCancel="CloseItem" />
+}
+
+@if (_shareOpen && _workspace is not null)
+{
+    <ShareDialog WorkspaceTitle="@_workspace.Title" Scopes="ShareScopes" InitialScope="_shareScope" OnClose="() => _shareOpen = false" />
+}
+
+@if (_pushOpen && _workspace is not null && ActiveCategory is { } pushCategory)
+{
+    <PushDialog WorkspaceId="_workspace.Id" WorkspaceTitle="@_workspace.Title" CategoryName="@pushCategory.Name"
+                Notes="EmailExport.Shareable(InActive).ToList()" OnClose="() => _pushOpen = false" />
+}
+
+@if (_categoryDialog)
+{
+    <CategoryDialog Existing="_categoryEditing" Busy="_categorySaving" Error="@_categoryError" OnSave="SaveCategory" OnCancel="() => _categoryDialog = false" />
+}
+
+@if (_showDialog)
+{
+    <AddSourceDialog IsReplace="_replacing" Models="_models" ModelId="_chosenModelId" Busy="_saving" OnSubmit="SubmitSource" OnCancel="() => _showDialog = false" />
+}
+
+@code {
+    private WorkspaceDto? _workspace;
+    private List<ActionItemDto> _actions = [];  // top-level notes only (what the panels show)
+    private List<ActionItemDto> _merged = [];   // notes merged into another; hidden, follow their parent
+
+    private void ApplyActions(IEnumerable<ActionItemDto> all)
+    {
+        var list = all.ToList();
+        _actions = list.Where(a => a.MergedIntoId is null).ToList();
+        _merged = list.Where(a => a.MergedIntoId is not null).ToList();
+        if (_selectedId is Guid sel && !_actions.Any(a => a.Id == sel)) ClearSelection();
+    }
+
+    private static bool IsPossibleDup(ActionItemDto a) => a.PossibleDuplicateIds is { Count: > 0 };
+    private int MergedCountOf(ActionItemDto a) => _merged.Count(m => m.MergedIntoId == a.Id);
+    private List<ActionItemDto> MergedOf(ActionItemDto a) => _merged.Where(m => m.MergedIntoId == a.Id).ToList();
+    private List<ActionItemDto> LinkedFor(ActionItemDto a) =>
+        _actions.Where(o => a.PossibleDuplicateIds?.Contains(o.Id) == true).ToList();
+    private ExtractionRunDto? _run;
+    private Guid? _selectedId;
+    private IReadOnlyList<HighlightRange> _highlights = [];
+    private List<WorkspaceSummaryDto> _list = [];
+    private bool _showArchived, _replacing;
+    private bool _controlsOpen;
+    private bool _loading = true, _saving, _showDialog, _scrollPending;
+    private string? _error;
+    private readonly CancellationTokenSource _cts = new();
+
+    private bool _progressHidden, _cancelling;
+
+    private async Task CancelExtraction()
+    {
+        if (_run is null || _cancelling) return;
+        _cancelling = true;
+        try { _run = await Api.CancelRunAsync(_run.Id, _cts.Token); }
+        catch (ApiException ex) { _error = ex.Message; }
+        catch (OperationCanceledException) { }
+        finally { _cancelling = false; }
+    }
+
+    // ---- Categories ----
+    private List<CategoryDto> _categories = [];
+    private Guid? _activeCategoryId;
+    private bool _categoryDialog, _categorySaving;
+    private CategoryDto? _categoryEditing;
+    private string? _categoryError;
+
+    private bool CanEdit => _workspace is { IsArchived: false } && !IsExtracting;
+
+    private void ToggleControls() => _controlsOpen = !_controlsOpen;
+
+    private bool _pushOpen;
+
+    // ---- Share by email ----
+    private bool _shareOpen;
+    private int _shareScope;
+    private int ShareableCount => _actions.Count(a => a.MergedIntoId is null);
+
+    /// <summary>Uncategorised, then each category in tab order, then everything: the groups the share dialog offers.</summary>
+    private List<ShareDialog.Scope> ShareScopes =>
+    [
+        new("Uncategorised", _actions.Where(a => a.CategoryId is null).ToList()),
+        .. _categories.Select(c => new ShareDialog.Scope(c.Name, _actions.Where(a => a.CategoryId == c.Id).ToList())),
+        new("Everything", _actions.ToList()),
+    ];
+
+    private void OpenShare(int scopeIndex)
+    {
+        _shareScope = scopeIndex;
+        _shareOpen = true;
+    }
+
+    private CategoryDto? ActiveCategory => _categories.FirstOrDefault(c => c.Id == _activeCategoryId) ?? _categories.FirstOrDefault();
+    private List<ActionItemDto> InActive => ActiveCategory is { } c ? _actions.Where(a => a.CategoryId == c.Id).ToList() : [];
+    private int CountIn(CategoryDto c) => _actions.Count(a => a.CategoryId == c.Id);
+    private static string AccentVar(CategoryDto c) => c.Colour is null ? "var(--border-strong)" : $"var(--note-{c.Colour})";
+
+    private void OpenCategoryNew() { _categoryEditing = null; _categoryError = null; _categoryDialog = true; }
+    private void OpenCategoryEdit(CategoryDto c) { if (!CanEdit) return; _categoryEditing = c; _categoryError = null; _categoryDialog = true; }
+
+    private async Task SaveCategory(CategoryRequest request)
+    {
+        if (_workspace is null) return;
+        _categorySaving = true;
+        _categoryError = null;
+        try
+        {
+            if (_categoryEditing is null)
+            {
+                var created = await Api.CreateCategoryAsync(_workspace.Id, request, _cts.Token);
+                _categories.Add(created);
+                _activeCategoryId = created.Id;
+            }
+            else
+            {
+                var saved = await Api.UpdateCategoryAsync(_categoryEditing.Id, request, _cts.Token);
+                var i = _categories.FindIndex(c => c.Id == saved.Id);
+                if (i >= 0) _categories[i] = saved;
+            }
+            _categoryDialog = false;
+        }
+        catch (ApiException ex) { _categoryError = ex.Message; }
+        finally { _categorySaving = false; }
+    }
+
+    private async Task DeleteCategory(CategoryDto c)
+    {
+        var n = CountIn(c);
+        var msg = n == 0 ? $"Delete the category “{c.Name}”?" : $"Delete the category “{c.Name}”?\n\nIts {n} note{(n == 1 ? "" : "s")} will return to Uncategorised.";
+        if (!await Dialogs.ConfirmAsync("Delete category", msg, "Delete", danger: true)) return;
+        try
+        {
+            await Api.DeleteCategoryAsync(c.Id, _cts.Token);
+            _categories.Remove(c);
+            for (var i = 0; i < _actions.Count; i++)
+                if (_actions[i].CategoryId == c.Id) _actions[i] = _actions[i] with { CategoryId = null };
+            for (var i = 0; i < _merged.Count; i++)
+                if (_merged[i].CategoryId == c.Id) _merged[i] = _merged[i] with { CategoryId = null };
+            if (_activeCategoryId == c.Id) _activeCategoryId = null;
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    // ---- Drag and drop ----
+    private const string UncategorisedTarget = NoteDragState.UncategorisedTarget;
+    private const string BodyTarget = NoteDragState.BodyTarget;
+    private readonly NoteDragState _drag = new();
+
+    private void StartDrag(ActionItemDto item) { if (CanEdit) _drag.Begin(item.Id); }
+
+    private void EndDrag() => _drag.End();
+
+    // ---- Merging (drop a note onto another) ----
+
+    private void NoteDragEnter(ActionItemDto target) { if (CanEdit && _drag.CanMergeInto(target.Id)) _drag.HoverNote(target.Id); }
+
+    private void NoteDragLeave(ActionItemDto target) => _drag.LeaveNote(target.Id);
+
+    private async Task DropOnNote(ActionItemDto target)
+    {
+        var id = _drag.End(); // the dragged card may vanish after the merge, in which case dragend never fires
+        if (id is null || id == target.Id || !CanEdit) return;
+        var source = _actions.FirstOrDefault(a => a.Id == id);
+        if (source is null) return;
+
+        var carried = MergedCountOf(source);
+        var msg = $"“{source.Title}” will be hidden and follow “{target.Title}”" +
+                  (carried > 0 ? $", along with its {carried} merged note{(carried == 1 ? "" : "s")}" : "") +
+                  $".\n\nYou can unmerge it later from the details of “{target.Title}”.";
+        if (!await Dialogs.ConfirmAsync("Merge notes?", msg, "Merge")) return;
+        await NoteOp(() => Api.MergeActionAsync(source.Id, target.Id, _cts.Token));
+    }
+
+    private Task MergeItems((Guid Source, Guid Target) m) => NoteOp(() => Api.MergeActionAsync(m.Source, m.Target, _cts.Token));
+    private Task UnmergeItem(Guid id) => NoteOp(() => Api.UnmergeActionAsync(id, _cts.Token));
+    private Task DismissDuplicate(Guid otherId) =>
+        _editing is null ? Task.CompletedTask : NoteOp(() => Api.DismissDuplicateAsync(_editing.Id, otherId, _cts.Token));
+
+    /// <summary>Runs a merge/unmerge/dismiss call, then refreshes our copy of the notes (and the open dialog, if its note is still visible).</summary>
+    private async Task NoteOp(Func<Task<List<ActionItemDto>>> op)
+    {
+        _editSaving = true;
+        _editError = null;
+        try
+        {
+            ApplyActions(await op());
+            if (_editing is not null) _editing = _actions.FirstOrDefault(a => a.Id == _editing.Id); // null closes it (note was merged away)
+        }
+        catch (ApiException ex) { if (_editing is not null) _editError = ex.Message; else _error = ex.Message; }
+        catch (OperationCanceledException) { }
+        finally { _editSaving = false; }
+    }
+
+    private void OnDragOverTarget(string target) => _drag.Over(target);
+
+    private void ClearDropTarget(string target) => _drag.Leave(target);
+
+    /// <summary>Moves the dragged note to a category (or Uncategorised when null). Optimistic; reverts on failure.</summary>
+    private async Task DropOn(Guid? categoryId)
+    {
+        var id = _drag.End();
+        if (id is null || !CanEdit) return;
+        var i = _actions.FindIndex(a => a.Id == id);
+        if (i < 0 || _actions[i].CategoryId == categoryId) return;
+
+        var before = _actions[i];
+        _actions[i] = before with { CategoryId = categoryId };
+        if (categoryId is not null) _activeCategoryId = categoryId;
+        try
+        {
+            var saved = await Api.MoveActionAsync(before.Id, categoryId, _cts.Token);
+            var j = _actions.FindIndex(a => a.Id == saved.Id);
+            if (j >= 0) _actions[j] = saved;
+        }
+        catch (ApiException ex)
+        {
+            var j = _actions.FindIndex(a => a.Id == before.Id);
+            if (j >= 0) _actions[j] = before;
+            _error = ex.Message;
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private ActionItemDto? _editing;
+    private bool _editSaving;
+    private string? _editError;
+
+    private void OpenItem(ActionItemDto item) { _editError = null; _editing = item; }
+
+    private void CloseItem() => _editing = null;
+
+    // Right-click menu on a note: Edit (same dialog as "Open details") and Delete (with confirmation).
+    private ActionItemDto? _menuItem;
+    private bool _paneMenu;               // the empty-space menu (Add action item) is showing
+    private bool _workspaceMenu;
+    private double _workspaceMenuX, _workspaceMenuY;
+    private Guid? _menuCategoryId;        // category that menu was opened over (null = Uncategorised)
+    private bool _creating;
+    private Guid? _newCategoryId;
+    private ActionItemDto _newItem = BlankItem([]);
+    private (int Start, int End)? _newSource; // passage the new note is being created from, if any
+    private static ActionItemDto BlankItem(IReadOnlyList<EvidenceDto> evidence) => new(Guid.Empty, "", null, null, null, null, true, 0, evidence);
+    private double _menuX, _menuY;
+    private ElementReference _menuFirst;
+    private bool _focusMenu;
+
+    private void ShowNoteMenu(ActionItemDto item, MouseEventArgs e)
+    {
+        // Keep the menu inside the viewport (approx. menu size 160x84).
+        _menuX = Math.Max(4, e.ClientX);
+        _menuY = Math.Max(4, e.ClientY);
+        _menuItem = item;
+        _focusMenu = true;
+    }
+
+    private void CloseNoteMenu() { _menuItem = null; _paneMenu = false; }
+
+    private void ShowWorkspaceMenu(MouseEventArgs e)
+    {
+        CloseNoteMenu();
+        _workspaceMenuX = Math.Max(4, e.ClientX);
+        _workspaceMenuY = Math.Max(4, e.ClientY);
+        _workspaceMenu = true;
+    }
+
+    private void CloseWorkspaceMenu() => _workspaceMenu = false;
+    private void OnWorkspaceMenuKeyDown(KeyboardEventArgs e) { if (e.Key == "Escape") CloseWorkspaceMenu(); }
+
+    private void OnMenuKeyDown(KeyboardEventArgs e) { if (e.Key == "Escape") CloseNoteMenu(); }
+
+    private void ShowPaneMenu(Guid? categoryId, MouseEventArgs e)
+    {
+        if (!CanEdit) return; // browser menu is left alone (preventDefault is conditional)
+        _menuX = Math.Max(4, e.ClientX);
+        _menuY = Math.Max(4, e.ClientY);
+        _menuCategoryId = categoryId;
+        _paneMenu = true;
+        _focusMenu = true;
+    }
+
+    private void AddFromMenu()
+    {
+        _newCategoryId = _menuCategoryId;
+        _paneMenu = false;
+        OpenNew(null);
+    }
+
+    /// <summary>Selecting a passage in the source: new note in the active category (if any), with the passage as its evidence.</summary>
+    private void NewFromSelection((int Start, int End) sel)
+    {
+        _newCategoryId = null;
+        OpenNew(sel);
+    }
+
+    private void OpenNew((int Start, int End)? source)
+    {
+        _newSource = source;
+        var evidence = new List<EvidenceDto>();
+        if (source is { } s && _workspace is not null)
+        {
+            foreach (var seg in _workspace.Segments)
+            {
+                var (a, b) = (Math.Max(s.Start, seg.Start), Math.Min(s.End, seg.End));
+                if (b > a && !string.IsNullOrWhiteSpace(_workspace.SourceText[a..b]))
+                    evidence.Add(new EvidenceDto(seg.Label, _workspace.SourceText[a..b], a, b, MatchQuality.Exact));
+            }
+        }
+        _newItem = BlankItem(evidence);
+        _editError = null;
+        _creating = true;
+    }
+
+    private async Task SaveNewItem(UpdateActionItemRequest r)
+    {
+        if (_workspace is null) return;
+        _editSaving = true;
+        _editError = null;
+        try
+        {
+            var created = await Api.CreateActionAsync(_workspace.Id,
+                new CreateActionItemRequest(r.Title, r.Summary, r.Owner, r.Due, r.Colour, _newCategoryId, _newSource?.Start, _newSource?.End), _cts.Token);
+            _actions.Add(created);
+            if (created.CategoryId is not null) _activeCategoryId = created.CategoryId;
+            _creating = false;
+        }
+        catch (ApiException ex) { _editError = ex.Message; }
+        catch (OperationCanceledException) { }
+        finally { _editSaving = false; }
+    }
+
+    private void EditFromMenu()
+    {
+        if (_menuItem is { } item) OpenItem(item);
+        _menuItem = null;
+    }
+
+    private async Task DeleteFromMenu()
+    {
+        var item = _menuItem;
+        _menuItem = null;
+        if (item is null || !CanEdit) return;
+
+        var freed = MergedCountOf(item);
+        var msg = $"Delete the note “{item.Title}”?\n\nThis can't be undone.";
+        if (freed > 0) msg += $"\n\nThe {freed} note{(freed == 1 ? "" : "s")} merged into it will reappear as separate notes.";
+        if (!await Dialogs.ConfirmAsync("Delete note", msg, "Delete", danger: true)) return;
+
+        try
+        {
+            ApplyActions(await Api.DeleteActionAsync(item.Id, _cts.Token));
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task SaveItem(UpdateActionItemRequest request)
+    {
+        if (_editing is null) return;
+        _editSaving = true;
+        _editError = null;
+        try
+        {
+            var saved = await Api.UpdateActionAsync(_editing.Id, request, _cts.Token);
+            var i = _actions.FindIndex(a => a.Id == saved.Id);
+            if (i >= 0) _actions[i] = saved;
+            _editing = null;
+        }
+        catch (ApiException ex) { _editError = ex.Message; }
+        finally { _editSaving = false; }
+    }
+
+    // Filters: "" = no filter. Owner may also be Unassigned.
+    private const string Unassigned = "__unassigned__";
+    private string _ownerFilter = "", _dueFilter = "", _dupFilter = "";
+
+    private string OwnerFilter { get => _ownerFilter; set { _ownerFilter = value; OnFilterChanged(); } }
+    private string DueFilter { get => _dueFilter; set { _dueFilter = value; OnFilterChanged(); } }
+    private string DupFilter { get => _dupFilter; set { _dupFilter = value; OnFilterChanged(); } }
+    private bool FiltersActive => _ownerFilter != "" || _dueFilter != "" || _dupFilter != "";
+
+    private static bool HasDue(ActionItemDto a) => !string.IsNullOrWhiteSpace(a.Due);
+
+    /// <summary>Distinct party names (case-insensitive) with how many notes each owns.</summary>
+    private IEnumerable<(string Name, int Count)> Owners =>
+        _actions.Where(a => !string.IsNullOrWhiteSpace(a.Owner))
+            .GroupBy(a => a.Owner!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (g.Key, g.Count()));
+
+    private bool Matches(ActionItemDto a)
+    {
+        bool ownerOk = _ownerFilter switch
+        {
+            "" => true,
+            Unassigned => string.IsNullOrWhiteSpace(a.Owner),
+            var name => string.Equals(a.Owner?.Trim(), name, StringComparison.OrdinalIgnoreCase),
+        };
+        bool dueOk = _dueFilter switch
+        {
+            "with" => HasDue(a),
+            "without" => !HasDue(a),
+            _ => true,
+        };
+        bool dupOk = _dupFilter != "only" || IsPossibleDup(a);
+        return ownerOk && dueOk && dupOk;
+    }
+
+    private List<ActionItemDto> VisibleUncategorised => _actions.Where(a => a.CategoryId is null && Matches(a)).ToList();
+
+    private void OnFilterChanged()
+    {
+        // Don't leave a highlight in the source for a note the filter just hid.
+        if (_selectedId is Guid id && !_actions.Any(a => a.Id == id && Matches(a))) ClearSelection();
+    }
+
+    private void ResetFilters()
+    {
+        _ownerFilter = _dueFilter = _dupFilter = "";
+    }
+
+    private string ProgressText =>
+        _run?.Status == ExtractionRunStatus.Queued ? "Extracting… (queued)"
+        : _run?.Phase == ExtractionPhase.Consolidating ? "Pass 2 · consolidating…"
+        : _run?.WindowCount is > 1 ? $"Pass 1 · window {_run.WindowIndex}/{_run.WindowCount}"
+        : "Extracting…";
+
+    private bool IsExtracting => _run?.Status is ExtractionRunStatus.Queued or ExtractionRunStatus.Running;
+
+    // ---- AI model choice ----
+    private List<AiModelChoiceDto> _models = [];
+    private Guid? _chosenModelId; // null = let the server pick (last used, else default)
+
+    private string ChosenModel
+    {
+        get => _chosenModelId?.ToString() ?? "";
+        set => _chosenModelId = Guid.TryParse(value, out var id) ? id : null;
+    }
+
+    private MergeLevel _mergeLevel = MergeLevel.Medium;
+    private ExtractionDetail _detail = ExtractionDetail.Balanced;
+
+    private string ChosenMergeLevel
+    {
+        get => _mergeLevel.ToString();
+        set => _mergeLevel = Enum.TryParse<MergeLevel>(value, out var l) ? l : MergeLevel.Medium;
+    }
+
+    private string ChosenDetail
+    {
+        get => _detail.ToString();
+        set => _detail = Enum.TryParse<ExtractionDetail>(value, out var d) ? d : ExtractionDetail.Balanced;
+    }
+
+    private string DefaultModelLabel => _models.FirstOrDefault(m => m.IsDefault) is { } d ? $"Default: {d.Label}" : "Default (server config)";
+
+    private async Task ReloadModels()
+    {
+        try
+        {
+            _models = await Api.GetAiModelChoicesAsync(_cts.Token);
+            if (_chosenModelId is Guid id && !_models.Any(m => m.Id == id)) _chosenModelId = null;
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        StateHasChanged();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        LookupRequests.Changed += OnLookupRequested;
+        LookupRequests.NewWorkspaceRequested += OnNewWorkspaceRequested;
+        AiState.Changed += OnAiSettingsChanged;
+        try
+        {
+            _models = await Api.GetAiModelChoicesAsync(_cts.Token);
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        try
+        {
+            await RefreshList();
+            // Open the most recently updated active workspace; the picker handles the rest.
+            var first = _list.FirstOrDefault(w => !w.IsArchived);
+            if (first is not null) await LoadWorkspace(first.Id);
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _loading = false; }
+        await ConsumeLookupRequest();
+    }
+
+    private void OnLookupRequested() => _ = InvokeAsync(async () =>
+    {
+        await ConsumeLookupRequest();
+        StateHasChanged();
+    });
+
+    private void OnNewWorkspaceRequested() => _ = InvokeAsync(() =>
+    {
+        OpenNew();
+        StateHasChanged();
+    });
+
+    private async Task ConsumeLookupRequest()
+    {
+        if (_loading) return;
+        var code = LookupRequests.TakePending();
+        if (string.IsNullOrWhiteSpace(code)) return;
+        _lookupText = code;
+        await DoLookup();
+    }
+
+    private async Task RefreshList() =>
+        _list = await Api.ListWorkspacesAsync(_showArchived, _cts.Token);
+
+    private async Task LoadWorkspace(Guid id)
+    {
+        _workspace = await Api.GetWorkspaceAsync(id, _cts.Token);
+        ApplyActions(_workspace is null ? [] : await Api.GetActionsAsync(id, _cts.Token));
+        _run = _workspace is null ? null : await Api.GetLatestRunAsync(id, _cts.Token);
+        _categories = _workspace is null ? [] : await Api.GetCategoriesAsync(id, _cts.Token);
+        _activeCategoryId = null;
+        // Preselect the model this workspace last used (if it still exists).
+        _chosenModelId = _run?.AiModelId is Guid last && _models.Any(m => m.Id == last) ? last : null;
+        _mergeLevel = _run?.MergeLevel ?? MergeLevel.Medium;
+        _detail = _run?.Detail ?? ExtractionDetail.Balanced;
+        ResetFilters();
+        ClearSelection();
+        // A run left in flight (e.g. page refreshed mid-extraction) is picked up again.
+        if (IsExtracting) _ = ResumePolling();
+    }
+
+    private bool _renaming;
+    private string _renameText = "";
+    private string _lookupText = "";
+
+    private void StartRename() { _renameText = _workspace?.Title ?? ""; _renaming = true; }
+
+    private async Task OnRenameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SaveRename();
+        else if (e.Key == "Escape") _renaming = false;
+    }
+
+    private async Task SaveRename()
+    {
+        if (_workspace is null || string.IsNullOrWhiteSpace(_renameText)) return;
+        _saving = true;
+        try
+        {
+            _workspace = await Api.RenameWorkspaceAsync(_workspace.Id, _renameText, _cts.Token);
+            _renaming = false;
+            await RefreshList();
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        finally { _saving = false; }
+    }
+
+    /// <summary>Opens the workspace a W-… code names, or the workspace and note an N-… code names.</summary>
+    private async Task DoLookup()
+    {
+        var code = _lookupText.Trim();
+        if (code.Length == 0) return;
+        try
+        {
+            var hit = await Api.LookupAsync(code, _cts.Token);
+            if (hit is null) { _error = $"Nothing of yours matches {code.ToUpperInvariant()}."; return; }
+
+            if (hit.WorkspaceId != _workspace?.Id)
+            {
+                await LoadWorkspace(hit.WorkspaceId);
+                // An archived workspace isn't in the picker unless archived ones are shown.
+                if (_workspace?.IsArchived == true && !_showArchived) _showArchived = true;
+                await RefreshList();
+            }
+            if (hit.NoteId is Guid nid && _workspace is not null)
+            {
+                var note = _actions.FirstOrDefault(a => a.Id == nid) ?? _merged.FirstOrDefault(a => a.Id == nid);
+                if (note is not null) OpenItem(note);
+            }
+            _lookupText = "";
+            _error = null;
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private async Task OnWorkspaceChosen(ChangeEventArgs e)
+    {
+        if (!Guid.TryParse(e.Value?.ToString(), out var id) || id == _workspace?.Id) return;
+        try { await LoadWorkspace(id); }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private Task OnShowArchivedChanged(ChangeEventArgs e) => SetShowArchived(e.Value is true);
+
+    private async Task ToggleShowArchivedFromMenu()
+    {
+        _workspaceMenu = false;
+        await SetShowArchived(!_showArchived);
+    }
+
+    private async Task SetShowArchived(bool showArchived)
+    {
+        _showArchived = showArchived;
+        try
+        {
+            await RefreshList();
+            // Hiding archived while one is open: fall back to an active workspace.
+            if (!_showArchived && _workspace?.IsArchived == true)
+            {
+                var next = _list.FirstOrDefault();
+                if (next is not null) await LoadWorkspace(next.Id); else ClearWorkspace();
+            }
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private async Task ToggleArchive()
+    {
+        if (_workspace is null) return;
+        var archive = !_workspace.IsArchived;
+        try
+        {
+            await Api.SetArchivedAsync(_workspace.Id, archive, _cts.Token);
+            var id = _workspace.Id;
+            await RefreshList();
+            if (archive && !_showArchived)
+            {
+                var next = _list.FirstOrDefault();
+                if (next is not null) await LoadWorkspace(next.Id); else ClearWorkspace();
+            }
+            else
+            {
+                await LoadWorkspace(id);
+            }
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+    }
+
+    private void ClearWorkspace()
+    {
+        _workspace = null;
+        _actions = [];
+        _merged = [];
+        _categories = [];
+        _run = null;
+        ClearSelection();
+    }
+
+    private void OpenNew() { _replacing = false; _showDialog = true; }
+
+    private void OpenReplace() { _replacing = true; _showDialog = true; }
+
+    private async Task SubmitSource((string Text, SegmentationStrategyKind? Strategy, Guid? ModelId, string? Title) input)
+    {
+        _chosenModelId = input.ModelId;
+        _saving = true;
+        try
+        {
+            _workspace = !_replacing || _workspace is null
+                ? await Api.CreateWorkspaceAsync(new CreateWorkspaceRequest(input.Text, input.Title, input.Strategy), _cts.Token)
+                : await Api.ReplaceSourceAsync(_workspace.Id, new ReplaceSourceRequest(input.Text, input.Strategy), _cts.Token);
+            _actions = [];
+            _merged = [];
+            _categories = _workspace is null ? [] : await Api.GetCategoriesAsync(_workspace.Id, _cts.Token);
+            _run = null;
+            ClearSelection();
+            _showDialog = false;
+            await RefreshList();
+        }
+        catch (ApiException ex) { _error = ex.Message; return; }
+        finally { _saving = false; }
+
+        await StartExtraction();
+    }
+
+    private async Task ConfirmReextract()
+    {
+        if (_actions.Any(a => !a.IsManual) &&
+            !await Dialogs.ConfirmAsync("Re-extract this document?",
+                "Re-extracting replaces all extracted notes, including any edits you've made to them and any you've moved into categories.\n\nCategories themselves are kept.",
+                "Re-extract", danger: true))
+            return;
+        await StartExtraction();
+    }
+
+    private async Task StartExtraction()
+    {
+        if (_workspace is null) return;
+        try
+        {
+            _progressHidden = false;
+            _run = await Api.StartExtractionAsync(_workspace.Id, _chosenModelId, _mergeLevel, _detail, _cts.Token);
+            StateHasChanged();
+            await PollRun();
+        }
+        catch (ApiException ex) { _error = ex.Message; }
+        catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Poll for a run found in flight on load. Nobody awaits this, so surface any failure instead of losing it.</summary>
+    private async Task ResumePolling()
+    {
+        try { await PollRun(); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _error = ex.Message; StateHasChanged(); }
+    }
+
+    private bool _polling, _connectionLost;
+    private static readonly Random Jitter = new();
+
+    /// <summary>
+    /// Polls the run until it finishes. A failed poll (API down, restarting, 5xx) is not the end of the run: keep the last
+    /// known state, tell the user we lost contact, and keep trying with a short back-off until the API answers again.
+    /// </summary>
+    private async Task PollRun()
+    {
+        if (_polling) return; // StartExtraction and a page reload can both ask; one loop is enough
+        _polling = true;
+        try
+        {
+            int failures = 0;
+            while (IsExtracting && !_cts.IsCancellationRequested)
+            {
+                // 1 s normally; after a failure back off to ~3 s, with jitter so many browsers don't hit a recovering API together.
+                var delay = failures == 0 ? 1000 : 2500 + Jitter.Next(0, 1000);
+                await Task.Delay(delay, _cts.Token);
+                try
+                {
+                    _run = await Api.GetRunAsync(_run!.Id, _cts.Token);
+                    failures = 0;
+                    _connectionLost = false;
+                }
+                catch (ApiException)
+                {
+                    failures++;
+                    _connectionLost = true;
+                }
+                StateHasChanged();
+            }
+        }
+        finally
+        {
+            _polling = false;
+            _connectionLost = false;
+        }
+        if (_run?.Status == ExtractionRunStatus.Succeeded && _workspace is not null)
+        {
+            ApplyActions(await Api.GetActionsAsync(_workspace.Id, _cts.Token));
+            // A re-extract can drop the party being filtered on; don't strand the user on an empty view.
+            if (_ownerFilter is not ("" or Unassigned) && !Owners.Any(o => string.Equals(o.Name, _ownerFilter, StringComparison.OrdinalIgnoreCase)))
+                _ownerFilter = "";
+            ClearSelection();
+        }
+    }
+
+    private void Select(ActionItemDto item)
+    {
+        if (_selectedId == item.Id) { ClearSelection(); return; }
+        _selectedId = item.Id;
+        // A note highlights its own passages plus those of every note merged into it.
+        _highlights = item.Evidence.Concat(MergedOf(item).SelectMany(m => m.Evidence))
+            .Select(e => new HighlightRange(e.Start, e.End, e.MatchQuality)).ToList();
+        _scrollPending = true;
+    }
+
+    private void ClearSelection()
+    {
+        _selectedId = null;
+        _highlights = [];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusMenu && (_menuItem is not null || _paneMenu))
+        {
+            _focusMenu = false;
+            try { await _menuFirst.FocusAsync(); } catch (InvalidOperationException) { }
+        }
+        if (!_scrollPending) return;
+        _scrollPending = false;
+        await JS.InvokeVoidAsync("actynote.scrollToFirstHighlight", "source-text");
+    }
+
+    private void OnAiSettingsChanged() => _ = ReloadModels();
+
+    public void Dispose()
+    {
+        AiState.Changed -= OnAiSettingsChanged;
+        LookupRequests.Changed -= OnLookupRequested;
+        LookupRequests.NewWorkspaceRequested -= OnNewWorkspaceRequested;
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

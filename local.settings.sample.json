@@ -1,0 +1,25 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "Cors__Origins__0": "http://localhost:5189",
+    "ConnectionStrings__Postgres": "Host=<postgres-host>;Port=5432;Database=actynote;Username=<user>;Password=<password>",
+    "Auth__Mode": "Dev",
+    "Auth__TenantId": "<directory (tenant) id; only used when Auth__Mode is not Dev>",
+    "Auth__Authority": "<optional; Entra External ID: https://<name>.ciamlogin.com/<tenant-id>/v2.0. Leave empty for a workforce tenant>",
+    "Auth__ClientId": "<application (client) id of the Actynote API app registration>",
+    "Auth__Audience": "",
+    "Auth__ClaimOrphanedData": "false",
+    "Encryption__Key": "<32 random bytes, base64: openssl rand -base64 32>",
+    "Trello__ClientId": "<optional: client id of the Trello Power-Up OAuth 2.0 app (public client, callback URL = <front end origin>/trello-callback.html); enables Connect with Trello>",
+    "Trello__ClientSecret": "",
+    "Planner__ClientId": "<optional: application (client) id of the Entra app registration for Microsoft Planner (multitenant; redirect URI = <front end origin>/trello-callback.html under Mobile and desktop, or Web with a secret); enables Connect with Microsoft>",
+    "Planner__ClientSecret": "",
+    "AiProvider__BaseUrl": "http://<ollama-host>:11434/v1",
+    "AiProvider__Model": "llama3.1:8b",
+    "AiProvider__ApiKey": "ollama",
+    "AiProvider__ContextTokens": "8192",
+    "AiProvider__SafetyMargin": "0.1",
+    "AiProvider__ResponseFormat": "JsonSchema",
+    "AiProvider__TimeoutSeconds": "300"
+  }
+}

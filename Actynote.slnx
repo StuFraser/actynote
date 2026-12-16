@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/application/">
+    <Project Path="application/Actynote.Application.csproj" />
+  </Folder>
+  <Folder Name="/blazor/">
+    <Project Path="blazor/Actynote.Blazor.csproj" />
+  </Folder>
+  <Folder Name="/core/">
+    <Project Path="core/Actynote.Core.csproj" />
+  </Folder>
+  <Folder Name="/web/">
+    <Project Path="web/Actynote.Web.csproj" />
+  </Folder>
+  <Folder Name="/data/">
+    <Project Path="data/Actynote.Data.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Actynote.Bench/Actynote.Bench.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Actynote.Core.Tests/Actynote.Core.Tests.csproj" />
+  </Folder>
+</Solution>

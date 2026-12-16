@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Actynote.Web</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\application\Actynote.Application.csproj" />
+    <ProjectReference Include="..\core\Actynote.Core.csproj" />
+    <ProjectReference Include="..\data\Actynote.Data.csproj" />
+  </ItemGroup>
+</Project>

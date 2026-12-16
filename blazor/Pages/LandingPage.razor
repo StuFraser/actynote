@@ -1,0 +1,87 @@
+@page "/"
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.WebAssembly.Authentication
+@using Microsoft.AspNetCore.Authorization
+@attribute [AllowAnonymous]
+@inject AuthSettingsHolder Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Actynote · From information to action</PageTitle>
+
+<div class="landing-page">
+    <header class="landing-header">
+        <a class="landing-brand" href="/" aria-label="Actynote home">
+            <img src="images/banner.png" alt="Actynote — From information to action" />
+        </a>
+        <nav class="landing-nav" aria-label="Main navigation">
+            <a href="help" target="_blank" rel="noopener">Help</a>
+            @if (Auth.Settings.IsEnabled)
+            {
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="button primary" href="app">Open app</a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <button type="button" class="secondary" @onclick="SignIn">Sign in</button>
+                    </NotAuthorized>
+                </AuthorizeView>
+            }
+            else
+            {
+                <a class="button primary" href="app">Open app</a>
+            }
+        </nav>
+    </header>
+
+    <main class="landing-main">
+        <section class="landing-hero" aria-labelledby="landing-title">
+            <p class="landing-eyebrow">A clearer path from reading to doing</p>
+            <h1 id="landing-title">Turn the information you read into action.</h1>
+            <p class="landing-copy">Actynote pulls the commitments, decisions and next steps out of your documents, then keeps every action linked to its source.</p>
+            @if (Auth.Settings.IsEnabled)
+            {
+                <AuthorizeView>
+                    <Authorized>
+                        <a class="button primary landing-cta" href="app">Open your workspace <span aria-hidden="true">→</span></a>
+                    </Authorized>
+                    <NotAuthorized>
+                        <button type="button" class="primary landing-cta" @onclick="SignIn">Sign in to get started <span aria-hidden="true">→</span></button>
+                    </NotAuthorized>
+                </AuthorizeView>
+            }
+            else
+            {
+                <a class="button primary landing-cta" href="app">Open the app <span aria-hidden="true">→</span></a>
+            }
+            <p class="landing-note">Bring a transcript, plan or email thread. Leave with a clear set of next steps.</p>
+        </section>
+
+        <section class="landing-features" aria-label="How Actynote helps">
+            <article>
+                <span class="feature-number">01</span>
+                <h2>Start with your source</h2>
+                <p>Add a document or paste text. Your actions stay connected to the passage they came from.</p>
+            </article>
+            <article>
+                <span class="feature-number">02</span>
+                <h2>Find the next steps</h2>
+                <p>AI helps identify commitments and decisions, ready for you to review and refine.</p>
+            </article>
+            <article>
+                <span class="feature-number">03</span>
+                <h2>Move work forward</h2>
+                <p>Organise actions into categories and send them to the tools your team already uses.</p>
+            </article>
+        </section>
+    </main>
+
+    <footer class="landing-footer"><span>actynote.</span><span>From information to action.</span></footer>
+</div>
+
+@code {
+    private void SignIn() => Navigation.NavigateToLogin("authentication/login", new InteractiveRequestOptions
+    {
+        Interaction = InteractionType.SignIn,
+        ReturnUrl = Navigation.ToAbsoluteUri("app").ToString(),
+    });
+}

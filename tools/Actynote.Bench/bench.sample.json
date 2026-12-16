@@ -1,0 +1,34 @@
+{
+  "runsPerCell": 1,
+  "runTimeoutMinutes": 15,
+  "details": ["Brief", "Balanced", "Detailed"],
+  "models": [
+    {
+      "name": "llama3.1-8b",
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "llama3.1:8b",
+      "apiKey": "ollama",
+      "responseFormat": "JsonSchema",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "qwen3.5-9b",
+      "baseUrl": "http://localhost:11434/v1",
+      "model": "qwen3.5:9b",
+      "apiKey": "ollama",
+      "responseFormat": "JsonSchema",
+      "timeoutSeconds": 600
+    },
+    {
+      "name": "hosted-example",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "model": "openai/gpt-4o-mini",
+      "apiKeyEnv": "BENCH_OPENROUTER_KEY",
+      "responseFormat": "JsonSchema",
+      "timeoutSeconds": 120
+    }
+  ],
+  "profiles": [
+    { "name": "16k-low", "contextTokens": 16384, "mergeLevel": "Low" }
+  ]
+}

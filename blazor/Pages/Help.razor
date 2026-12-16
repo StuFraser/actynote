@@ -1,0 +1,374 @@
+@page "/help"
+@attribute [AllowAnonymous]
+
+<PageTitle>Help · Actynote</PageTitle>
+
+<div class="help-page">
+    <nav class="help-toc" aria-label="Help contents">
+        <strong>Contents</strong>
+        <a href="help#start">Getting started</a>
+        <a href="help#how">How extraction works</a>
+        <a href="help#notes">Working with notes</a>
+        <a href="help#addnotes">Adding, editing and deleting notes</a>
+        <a class="sub" href="help#addnotes-rightclick">Right-click a note</a>
+        <a class="sub" href="help#addnotes-two-ways">Add a note: two ways</a>
+        <a href="help#duplicates">Duplicates and merging</a>
+        <a href="help#categories">Categories</a>
+        <a href="help#export">Exports</a>
+        <a class="sub" href="help#export-files">Files: Markdown, CSV, Excel</a>
+        <a class="sub" href="help#export-email">Email</a>
+        <a href="help#push">Pushing to other tools</a>
+        <a class="sub" href="help#push-webhook">Webhook</a>
+        <a href="help#workspaces">Workspaces</a>
+        <a href="help#ai">Setting up AI</a>
+        <a class="sub" href="help#ai-providers">Providers</a>
+        <a class="sub" href="help#ai-models">Models</a>
+        <a href="help#tuning">Getting better results</a>
+        <a class="sub" href="help#tuning-windows">What detail choices do</a>
+        <a class="sub" href="help#tuning-context">When a model needs tuning</a>
+        <a class="sub" href="help#tuning-try">Try it yourself</a>
+        <a href="help#trouble">Troubleshooting</a>
+        <a href="help#privacy">Your data</a>
+    </nav>
+
+    <article class="help-body">
+        <h1>Actynote help</h1>
+        <p class="lead">
+            Actynote reads a document (a meeting transcript, a plan, an email thread), uses an AI model to pull out the action points,
+            and shows them as sticky notes you can sort into categories. Every note links back to the passage it came from.
+        </p>
+
+        <section id="start">
+            <h2>Getting started</h2>
+            <ol>
+                <li><strong>Set up an AI model</strong> (once). Click <kbd>⚙</kbd> in the top bar and add a provider and a model. See <a href="help#ai">Setting up AI</a>.</li>
+                <li>Click <strong>Add Source</strong> (or <strong>+ New</strong>), paste your text, choose the document type if you know it, and pick the AI model to use.</li>
+                <li>Click <strong>Add and extract</strong>. A progress window shows the work; you can <em>Hide</em> it or <em>Cancel extraction</em>.</li>
+                <li>New notes appear in the <strong>Uncategorised</strong> panel. Click a note to see where it came from in the source text on the left.</li>
+                <li>Create categories along the bottom and drag notes into them.</li>
+            </ol>
+        </section>
+
+        <section id="how">
+            <h2>How extraction works</h2>
+            <p>
+                AI models can only read a limited amount of text at once (their <em>context window</em>). Actynote splits your document
+                into passages and sends them in <strong>windows</strong> that fit. Neighbouring windows overlap slightly so a task that
+                straddles a boundary isn't missed.
+            </p>
+            <ul>
+                <li><strong>Pass 1 · Extracting</strong>: the model reads each window and returns action points, each with a short quote from the source.
+                    The app finds those quotes in your document itself, so the highlight is exact and the model can't invent locations.</li>
+                <li><strong>Pass 2 · Consolidating</strong>: when there was more than one window, the model is asked which notes describe the same task.
+                    Clear repeats are merged. It can only suggest merges; the app does the merging, so evidence is never lost or rewritten.
+                    Notes that <em>might</em> be the same task are not merged but flagged for you (see <a href="help#duplicates">Duplicates and merging</a>).
+                    A long list is checked in several smaller batches, so small windows still get a duplicate check.</li>
+                <li>A window that fails is skipped with a warning rather than failing the whole run. Hover the status line above the notes to see warnings.</li>
+            </ul>
+            <p>
+                <strong>Merging</strong> in Extraction Options sets how readily pass 2 merges duplicates:
+            </p>
+            <ul>
+                <li><strong>Low</strong>: nothing is merged automatically. Anything the model thinks is a repeat is flagged ⚠ for you to review. Safest, but expect more flags.</li>
+                <li><strong>Balanced</strong> (default): clear repeats are merged and uncertain ones are flagged. Two notes with clearly different owners are flagged, not merged.</li>
+                <li><strong>Aggressive</strong>: also merges notes that ask for the same outcome from the same person even when they're worded differently or mentioned once in discussion and again in a recap.
+                    Fewer repeats, but a higher chance that two genuinely separate tasks get merged. You can unmerge anything it merged.</li>
+            </ul>
+            <p>
+                <strong>Cancel extraction</strong> stops the run within a few seconds. Your existing notes are not changed: new notes are only saved when a run finishes.
+            </p>
+        </section>
+
+        <section id="notes">
+            <h2>Working with notes</h2>
+            <ul>
+                <li><strong>Click a note</strong> to highlight its evidence in the source (click again to clear). A <span class="chip">low confidence</span> tag means the
+                    model's quote couldn't be matched exactly, so the highlight covers the whole passage.</li>
+                <li><strong>⤢</strong> on a note opens it for editing: title, summary, owner, due date and colour. The source evidence is shown read-only.
+                    You can also right-click a note; see <a href="help#addnotes">Adding, editing and deleting notes</a>.</li>
+                <li><strong>Colours:</strong> by default notes are pink, or yellow when they have a deadline. Choose any colour to override this; choosing the default colour goes back to automatic.</li>
+                <li><strong>Filters</strong> above the Uncategorised notes narrow the list by <em>Party</em> (owner), <em>Deadline</em> and <em>Duplicates</em> (only notes flagged ⚠ as possible duplicates). They only affect the Uncategorised panel.</li>
+                <li>A <strong>⚠</strong> before a title and a <span class="chip">+2 merged</span> tag mean the note has possible duplicates or other notes merged into it; see <a href="help#duplicates">Duplicates and merging</a>.</li>
+            </ul>
+        </section>
+
+        <section id="addnotes">
+            <h2>Adding, editing and deleting notes</h2>
+            <p>You aren't limited to what the AI found. You can add your own notes, change any note, or remove ones you don't want.</p>
+
+            <h3 id="addnotes-rightclick">Right-click a note</h3>
+            <ul>
+                <li><strong>Edit</strong> opens the same details window as <strong>⤢</strong> (<em>View details</em>, read-only, in an archived workspace).</li>
+                <li><strong>Delete</strong> asks you to confirm, then removes the note and its evidence links. It can't be undone.
+                    If other notes were merged into it, they are not deleted: they reappear as separate notes, and the confirmation tells you how many.</li>
+            </ul>
+
+            <h3 id="addnotes-two-ways">Add a note: two ways</h3>
+            <ol>
+                <li><strong>Right-click empty space in a notes panel</strong> (the Uncategorised panel, or the category panel) and choose <strong>Add action item</strong>.
+                    Fill in the details and click <strong>Add</strong>. A note added in the category panel goes into the category that's showing; one added in the Uncategorised panel stays uncategorised.</li>
+                <li><strong>Select a passage in the source</strong> on the left. A <strong>＋ New note from selection</strong> button appears beside it; click it to open the same
+                    New action item window. The passage you selected is attached to the new note as its source evidence (shown in the window before you save),
+                    so clicking the note later highlights it just like an extracted note. Notes made this way start in Uncategorised.</li>
+            </ol>
+            <p>
+                A title is required; everything else is optional. Added notes are marked as yours, so <strong>re-extracting keeps them</strong> (see the note under
+                <a href="help#categories">Categories</a>).
+            </p>
+            <p class="note-callout">
+                None of this is available in an <strong>archived</strong> workspace (you can still open a note to read it), or while an extraction is running.
+                The source selection button needs a mouse or trackpad.
+            </p>
+        </section>
+
+        <section id="duplicates">
+            <h2>Duplicates and merging</h2>
+            <p>
+                The same task is sometimes raised more than once: a request near the start of a meeting and a confirmation at the close, for example.
+                These can be real, separate notes or two mentions of one task, so Actynote flags them and lets you decide.
+            </p>
+            <ul>
+                <li>A <strong>⚠</strong> before a note's title means it is a <em>possible duplicate</em> of another note. Use the <em>Duplicates</em> filter to show only those.</li>
+                <li>Open the note (<strong>⤢</strong>) to see the notes it might duplicate, with their owner, due date and category. For each one you can
+                    <strong>Merge it into this note</strong>, <strong>Merge this into it</strong>, or say <strong>Not a duplicate</strong> to clear the flag.</li>
+                <li><strong>Drag a note onto another note</strong> to merge it into that one (you'll be asked to confirm).</li>
+                <li>A merged note is hidden from the main view and follows the note it was merged into, including its category. The note that absorbed it shows a
+                    <span class="chip">+1 merged</span> tag, and clicking it highlights the source passages of all of them.</li>
+                <li>Nothing is lost. A merged note keeps its own text and evidence, and <strong>Unmerge</strong> in the parent's details brings it back as a separate note.</li>
+            </ul>
+            <p>
+                <strong>Treat the ⚠ as a suggestion.</strong> The flags come from the AI and a simple title comparison, so some point at notes that are only on a related topic.
+                If a flag is wrong, open the note and choose <em>Not a duplicate</em>. A flag can also remain on a note after you merge it with one duplicate, if it was also flagged
+                against a different note; open the note to see which.
+            </p>
+            <p class="note-callout">Merging into a note that has already absorbed others keeps everything in one group; a note can only be merged one level deep.
+                Flags appear on notes from a new extraction. Re-extract an older workspace to get them.</p>
+        </section>
+
+        <section id="categories">
+            <h2>Categories</h2>
+            <ul>
+                <li><strong>＋</strong> adds a category (name and an optional accent colour). Names must be unique within a workspace.</li>
+                <li><strong>✎</strong> (or double-click a tab) renames or recolours the selected category. <strong>✕</strong> deletes it; its notes go back to Uncategorised.</li>
+                <li><strong>Drag and drop:</strong> drag a note from Uncategorised onto a category tab, or into the category area. Drag it back onto the Uncategorised panel to uncategorise it.
+                    Dragging needs a mouse or trackpad; touch screens aren't supported yet.</li>
+                <li>Notes keep their own colour inside a category; the category's colour only accents its tab.</li>
+            </ul>
+            <p class="note-callout">Re-extracting a document replaces its extracted notes, including any you've edited or filed into categories. Categories themselves are kept,
+                and so are notes you added yourself.</p>
+        </section>
+
+        <section id="export">
+            <h2>Exports</h2>
+            <p>
+                Use the <strong>⇩ Export</strong> button beside a category's tabs to take that category's notes out of Actynote. The menu offers
+                <strong>Email…</strong>, <strong>Markdown (.md)</strong>, <strong>CSV (.csv)</strong> and <strong>Excel (.xlsx)</strong>. The button is greyed out when the category has no notes.
+                Exports work in archived workspaces too. To send notes straight into another tool instead, see <a href="help#push">Pushing to other tools</a>.
+            </p>
+
+            <h3 id="export-files">Files: Markdown, CSV and Excel</h3>
+            <p>
+                Choosing a file format saves it straight to your downloads folder, named <em>Workspace - Category</em> (for example <code>Sync Outage Postmortem - Follow ups.xlsx</code>).
+                Files are built in your browser: <strong>nothing is uploaded</strong>, and there are no options to set.
+            </p>
+            <ul>
+                <li><strong>Markdown (.md)</strong> is a readable document: a heading per note with its reference code, then owner and due date, the summary, and the source quote(s) as quotations. Good for pasting into a wiki, a pull request or your notes app.</li>
+                <li><strong>CSV (.csv)</strong> is a plain table you can open in any spreadsheet or import elsewhere. Excel opens it with accents and curly quotes intact.</li>
+                <li><strong>Excel (.xlsx)</strong> is the same table as a ready-to-use workbook: one sheet named after the category, a bold header row that stays in view as you scroll, wrapped text and sensible column widths.</li>
+            </ul>
+            <p>
+                CSV and Excel have one row per note with the columns <em>Ref</em> (the note's <code>N-…</code> code), <em>Title</em>, <em>Summary</em>, <em>Owner</em>, <em>Due</em>, <em>Source quote</em> (every passage, separated by a blank line),
+                <em>Category</em> and <em>Workspace</em>. Notes are in board order, and notes that were merged into another note are left out.
+            </p>
+            <p class="note-callout">In a CSV file, text that begins with <code>=</code>, <code>+</code>, <code>-</code> or <code>@@</code> gets an apostrophe in front, so a spreadsheet can't mistake it for a formula.
+                You may see that apostrophe if a note's text really does start with one of those characters.</p>
+
+            <h3 id="export-email">Email</h3>
+            <p>
+                Choose <strong>Export → Email…</strong>, or use <strong>✉ Share</strong> in the Uncategorised header, to turn notes into an email.
+            </p>
+            <ul>
+                <li><strong>What to share:</strong> Uncategorised, any single category, or everything. Untick any notes you want to leave out. Notes that were merged into another note aren't listed separately.</li>
+                <li><strong>Details:</strong> choose whether the email includes each note's owner, due date, summary and source quote. Each note's reference code follows its title.</li>
+                <li><strong>Open in email app</strong> starts a new message in your default mail program, with the subject and text filled in (and the <em>To</em> address if you entered one). <strong>Nothing is sent from Actynote</strong>: you review and send it yourself.</li>
+                <li><strong>Copy</strong> puts the whole message on the clipboard, to paste into any email, chat or document.</li>
+            </ul>
+            <p class="note-callout">Email links have a length limit (about 2,000 characters), so a long list is cut at a whole note and the message says how many were left out. Use <strong>Copy</strong> to get the full list.
+                If nothing opens, your computer may not have a default mail program set up; Copy always works.</p>
+        </section>
+
+        <section id="push">
+            <h2>Pushing notes to other tools</h2>
+            <p>
+                Use <strong>⤴</strong> beside a category's tabs to create an item in another tool for each note: a GitHub issue, a Jira issue,
+                an Azure DevOps work item, a Trello card or a signed webhook event. First add a connection with the <strong>🔌</strong> button in the banner.
+            </p>
+            <ul>
+                <li><strong>GitHub:</strong> your repository's owner and name, and a <em>fine-grained personal access token</em> with <em>Issues: read and write</em> on that repository (github.com settings → Developer settings). Issues get the category as a label, plus any default labels you set.</li>
+                <li><strong>Jira Cloud:</strong> your site address (<code>your-site.atlassian.net</code>), the email you sign in with, and an <em>API token</em> from your Atlassian account. The saved project is pre-selected when you push, and you choose the issue type there.</li>
+                <li><strong>Azure DevOps:</strong> your organisation address and a personal access token with <em>Work Items: Read &amp; write</em>.</li>
+                <li><strong>Trello:</strong> choose <em>Connect with Trello</em> and approve access in the pop-up. Actynote never sees your password. Whoever runs Actynote must have set it up first (the dialog says if not).</li>
+            </ul>
+            <p>
+                In the push dialog you pick the connection and where each note goes (a Jira project and issue type, a Trello board and list…), untick any notes to leave out,
+                and decide whether to include the source quote. Each item ends with a line saying it was created by Actynote, with the workspace and note codes so it can be traced back.
+                Notes you've already pushed to the same place are skipped unless you tick <em>push again</em>.
+            </p>
+            <p class="note-callout">Tokens are stored encrypted on the server and never shown again. Deleting a connection removes its token; items already created in the other tool stay where they are.
+                If a connection stops working because a token expired or was revoked, edit it and enter a new token (or choose <em>Reconnect</em>).</p>
+
+            <h3 id="push-webhook">Webhook</h3>
+            <p>
+                A webhook sends each selected note in its own HTTPS <code>POST</code>. Add a connection with the public endpoint URL and a random signing secret of at least 32 characters.
+                Actynote blocks private and local network addresses and does not follow redirects. The signing secret is encrypted on the server and is never sent in the request or shown again.
+            </p>
+            <p>The JSON body is a versioned event. It has an <code>id</code>, <code>type</code> (<code>action_item.exported</code>), <code>version</code> (<code>1</code>), <code>created_at</code>, and <code>data</code> with:</p>
+            <ul>
+                <li><code>workspace</code>: its short code, title and creation time.</li>
+                <li><code>action_item</code>: its short code, title, summary, owner, due date and category. <code>source_quote</code> is present only when you select <em>Include the source quote</em>; otherwise it is <code>null</code>.</li>
+            </ul>
+            <p>Each request includes these headers:</p>
+            <ul>
+                <li><code>X-Actynote-Event</code>: <code>action_item.exported</code>.</li>
+                <li><code>X-Actynote-Delivery</code> and <code>Idempotency-Key</code>: the same unique delivery ID as the body’s <code>id</code>.</li>
+                <li><code>X-Actynote-Timestamp</code>: Unix time in seconds.</li>
+                <li><code>X-Actynote-Signature</code>: <code>v1=</code> followed by the lowercase hexadecimal HMAC-SHA256 signature.</li>
+            </ul>
+            <p>
+                To verify the signature, calculate HMAC-SHA256 with your signing secret over the timestamp, a period, then the exact raw request body bytes:
+                <code>&lt;timestamp&gt;.&lt;raw body&gt;</code>. Compare the result in constant time. Reject old timestamps (a five-minute window is a reasonable starting point) and remember delivery IDs to prevent replay.
+                Return any 2xx response to mark delivery successful. Actynote does not retry automatically; if delivery fails, select the note and push again.
+            </p>
+        </section>
+
+        <section id="workspaces">
+            <h2>Workspaces</h2>
+            <p>Each document lives in its own workspace, with its own notes and categories.</p>
+            <ul>
+                <li>Switch with the dropdown above the source; <strong>+ New</strong> starts another.</li>
+                <li><strong>Replace Source</strong> swaps the document and clears everything derived from it (notes, categories, previous results).</li>
+                <li>Open the source panel's <strong>☰</strong> options flyout to manage the current workspace. Its buttons are <strong>Extract</strong>, <strong>Rename</strong>, <strong>Replace Source</strong> and <strong>Archive</strong>.</li>
+                <li><strong>Extract</strong> runs the AI again on the same text, optionally with a different model. It asks first because it replaces extracted notes (notes you added yourself are kept).</li>
+                <li><strong>Extraction Options</strong> sets the model, merging level and detail for the next extraction. Merging choices are <em>Low</em>, <em>Balanced</em> and <em>Aggressive</em>; detail choices are <em>Low</em>, <em>Medium</em> and <em>High</em>.</li>
+                <li><strong>Archive</strong> hides the workspace and makes it read-only. Right-click the workspace dropdown to show or hide archived workspaces; choose an archived workspace and use <strong>Unarchive</strong> to restore editing.</li>
+            </ul>
+        </section>
+
+        <section id="ai">
+            <h2>Setting up AI</h2>
+            <p>
+                Actynote works with any service that speaks the OpenAI chat-completions API: local servers such as <strong>Ollama</strong> or <strong>LM Studio</strong>,
+                or hosted ones such as <strong>OpenAI</strong> and <strong>OpenRouter</strong>. Click <kbd>⚙</kbd> to manage them.
+            </p>
+            <h3 id="ai-providers">Providers</h3>
+            <ul>
+                <li><strong>Base URL</strong> must include the version path, usually <code>/v1</code> (for example <code>http://localhost:11434/v1</code>).</li>
+                <li><strong>API key</strong>: leave blank for local servers that don't need one. Keys are encrypted on the server and never shown again; use <em>Replace</em> or <em>Remove</em> to change one.</li>
+                <li><strong>Test connection</strong> checks the URL and key and lists the models the server offers.</li>
+                <li>Presets fill in the URL for common services.</li>
+            </ul>
+            <h3 id="ai-models">Models</h3>
+            <p>A provider can have several models. Add a model ID and choose which one to use by default. Start with the built-in settings; most people won't need to change anything else.</p>
+            <ul>
+                <li><strong>Model ID</strong>: pick from the list or type it exactly as the service names it (for example <code>llama3.1:8b</code>).</li>
+                <li><strong>Default</strong>: the model used when you don't choose one. The first model you add becomes the default.</li>
+            </ul>
+            <details>
+                <summary>What the advanced model settings mean</summary>
+                <ul>
+                    <li><strong>Context window</strong>: the size the server actually runs the model with. This can't be discovered reliably. For Ollama, check the loaded <code>num_ctx</code>, not the model's advertised maximum.</li>
+                    <li><strong>Answer capacity</strong> is calculated for each request from the context left after its prompt, with a 10% safety margin for token-estimation and provider differences. There is no separate output-token setting; this is a maximum, and the model can finish sooner.</li>
+                    <li><strong>Structured output</strong>: leave <em>JSON schema</em> unless the provider rejects it; then try <em>JSON object</em> or <em>None</em>.</li>
+                    <li><strong>Thinking</strong>: leave <em>Model default</em> unless a reasoning model truncates. If it supports it, <em>Off</em> can leave more tokens for the answer; some models ignore this control.</li>
+                </ul>
+            </details>
+            <p>Choose the model for each extraction under <em>Extraction Options</em> or in the Add Source window. A workspace remembers the model it last used.</p>
+            <p><strong>Detail</strong> under Extraction Options controls chunk size and note detail. <em>Low</em> keeps notes concise, <em>Medium</em> is the default, and <em>High</em> aims for a more complete result. Your choice is remembered for that workspace.</p>
+        </section>
+
+        <section id="tuning">
+            <h2>Getting better results</h2>
+            <p>Start with <strong>Medium</strong> detail. Change the detail when you want a different kind of result; you don't need to choose token counts.</p>
+
+            <h3 id="tuning-windows">What the detail choices do</h3>
+            <table class="help-table">
+                <thead><tr><th>Choice</th><th>What it aims for</th><th>Trade-off</th></tr></thead>
+                <tbody>
+                    <tr><th>Low</th><td>Concise notes from smaller chunks</td><td>Less context in each note; a dense chunk may need extra processing.</td></tr>
+                    <tr><th>Medium</th><td>A general-purpose level of detail</td><td>The recommended starting point.</td></tr>
+                    <tr><th>High</th><td>More complete notes from larger chunks</td><td>May take longer and can include more minor items to review.</td></tr>
+                </tbody>
+            </table>
+
+            <h3 id="tuning-context">When a model needs tuning</h3>
+            <p>Actynote calculates the maximum answer capacity for each request from the context left after its prompt, keeping a 10% safety margin for token-estimation and provider differences. There is no separate output-token reservation to tune. This is a ceiling, so a model that finishes its answer early does not need to use all of it. If a model reaches the ceiling before finishing, the affected window is reported as incomplete; on a reasoning model, you can also reduce Thinking if the model supports it.</p>
+            <p>For a local model, the <strong>context window</strong> in Advanced settings must match what the server actually runs. It cannot be reliably discovered from the model name.</p>
+            <ul>
+                <li>The context window the server runs with is set on the server, not by this app. Changing it usually needs the server (or the loaded model) to be restarted before it takes effect, so a setting you changed may not be live yet.</li>
+                <li>Ollama's OpenAI-compatible endpoint (<code>/v1</code>) can't change the context per request, and the server-wide setting (<code>OLLAMA_CONTEXT_LENGTH</code> or the settings screen) may not apply to it: requests can still be cut off at 2048 or 4096 tokens. The reliable fix is a model with the context built in. Save a Modelfile containing <code>FROM your-model</code> and <code>PARAMETER num_ctx 8192</code>, run <code>ollama create your-model-8k -f Modelfile</code>, and add that model here.</li>
+                <li>If a run warns that the provider-reported prompt tokens are far below the estimate, the server may have cut off some input. Check its actual context setting, then re-extract.</li>
+                <li>With Ollama, <code>ollama ps</code> shows the context currently loaded. If it is smaller than needed, configure a model variant with the desired <code>num_ctx</code> and restart or reload it.</li>
+                <li>If a reasoning model truncates, it may be using some context to think. Under Advanced model settings, try <em>Thinking: Off</em> if the model supports it. Some models ignore reasoning controls.</li>
+            </ul>
+
+            <h3 id="tuning-try">Try it yourself</h3>
+            <ol>
+                <li>Run the same document with Medium detail, then try Low or High.</li>
+                <li>Compare whether additional notes are distinct, supported action items, not just a larger count.</li>
+                <li>When comparing models, keep the document type, merging level and detail choice the same. For local models, also check the exact model version and server context.</li>
+            </ol>
+            <p><strong>Tips</strong></p>
+            <ul>
+                <li>Small windows produce many notes and a lot of repeats. Consolidation runs in batches, but it can only compare notes inside the same batch, so repeats from far apart in the document (a point raised early and again in a recap) can survive. Look for the ⚠ flags and scan for repeats yourself, or raise the Merging level.</li>
+                <li>Never set the context window higher than the server really runs the model with; the server may silently cut off input. Check warnings if results seem incomplete.</li>
+                <li>Different models behave differently. Compare them using the same document and extraction settings.</li>
+                <li>Telling the document type apart (<em>Transcript</em> or <em>Prose</em>) when you add it can help the app split the text sensibly. Auto-detect is usually right.</li>
+            </ul>
+        </section>
+
+        <section id="trouble">
+            <h2>Troubleshooting</h2>
+            <dl>
+                <dt>"Could not reach the API"</dt>
+                <dd>The web app can't contact the server. Check the API is running and reload the page.</dd>
+
+                <dt>"No AI model is configured"</dt>
+                <dd>Add a provider and a model under <kbd>⚙</kbd>, or ask whoever runs your server to set the default AI settings.</dd>
+
+                <dt>Test connection fails</dt>
+                <dd>Check the base URL ends in <code>/v1</code> (or your service's version path), that the server is reachable from the machine running the API (not just your browser), and the API key is right.
+                    Some services don't list their models; you can still type the model ID by hand.</dd>
+
+                <dt>Extraction failed, or "interrupted"</dt>
+                <dd>Read the message in the status line. "Interrupted" means the server stopped the job (for example a very long run timed out, or the API was shut down or crashed part-way). A run that loses its worker is marked failed after about a minute and a half. Your existing notes are not touched, so just run it again. If it keeps timing out, try a faster model or a shorter document.</dd>
+                <dt>"Lost contact with the API, retrying…"</dt>
+                <dd>The page can't reach the server right now. It keeps trying and carries on by itself when the API is back; the extraction may still be running meanwhile. If the API was restarted, the run will show as failed once the server notices it was interrupted.</dd>
+
+                <dt>"Response was truncated"</dt>
+                <dd>The model used all available response space before finishing. The affected window may be incomplete. Try a smaller source window or a model with a larger context. A reasoning model may also use context while thinking.</dd>
+
+                <dt>Too few notes, or missing obvious ones</dt>
+                <dd>Try High detail, a stronger model, or check the run warnings for failed windows.</dd>
+
+                <dt>Duplicate or near-identical notes</dt>
+                <dd>Common with Low detail, or with Merging set to Low. Look for the ⚠ flag and merge them (see
+                    <a href="help#duplicates">Duplicates and merging</a>), or try Medium detail for larger chunks.</dd>
+
+                <dt>A note's highlight is a whole passage, not a phrase</dt>
+                <dd>That's the <span class="chip">low confidence</span> tag: the model's quote couldn't be matched exactly, so the whole segment is shown.</dd>
+
+                <dt>Saving an API key fails</dt>
+                <dd>The server needs an encryption key configured (<code>Encryption__Key</code>). Providers that need no key (such as local Ollama) work without it.</dd>
+            </dl>
+        </section>
+
+        <section id="privacy">
+            <h2>Your data</h2>
+            <ul>
+                <li>The text you add is sent to the AI provider <em>you</em> configure for extraction. If that's a hosted service, your text leaves your network; use a local model for sensitive documents.</li>
+                <li>Exports (email, Markdown, CSV and Excel) are built on your own computer: email goes through your mail program and files go to your downloads folder, never through Actynote's servers. What you send is up to you.</li>
+                <li>Documents, notes and categories are stored in the Actynote database. API keys are stored encrypted and are never sent back to the browser.</li>
+            </ul>
+        </section>
+    </article>
+</div>

@@ -1,0 +1,44 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (ASP.NET Core Web)",
+      "type": "node-terminal",
+      "request": "launch",
+      "preLaunchTask": "build (web)",
+      "cwd": "${workspaceFolder}/web",
+      "command": "ASPNETCORE_ENVIRONMENT=Development dotnet run --no-build --no-launch-profile --urls http://localhost:5080"
+    },
+    {
+      "name": "API (ASP.NET Core Web - debugger)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build (web)",
+      "program": "${workspaceFolder}/web/bin/Debug/net10.0/Actynote.Web.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/web",
+      "env": { "ASPNETCORE_ENVIRONMENT": "Development", "ASPNETCORE_URLS": "http://localhost:5080" },
+      "console": "integratedTerminal",
+      "stopAtEntry": false
+    },
+    {
+      "name": "UI (Blazor WASM, web API)",
+      "type": "blazorwasm",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/blazor",
+      "url": "http://localhost:5189",
+      "browser": "edge",
+      "preLaunchTask": "wait for web api"
+    },
+    {
+      "name": "UI (Blazor, Safari - no debugger)",
+      "type": "node-terminal",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/blazor",
+      "command": "(until nc -z localhost 5189 2>/dev/null; do sleep 1; done; open -a Safari http://localhost:5189) & ASPNETCORE_ENVIRONMENT=Development dotnet run --no-launch-profile --urls http://localhost:5189"
+    }
+  ],
+  "compounds": [
+    { "name": "Actynote: Web + UI", "configurations": ["API (ASP.NET Core Web)", "UI (Blazor WASM, web API)"], "stopAll": true }
+  ]
+}

@@ -1,0 +1,17 @@
+# Optional local dependencies. Postgres can equally live on another LAN machine;
+# point ConnectionStrings__Postgres at it.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: actynote
+      POSTGRES_USER: actynote
+      POSTGRES_PASSWORD: actynote-dev   # dev only
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+
+volumes:
+  pgdata:

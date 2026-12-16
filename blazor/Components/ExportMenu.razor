@@ -1,0 +1,62 @@
+@inject IJSRuntime JS
+
+<button type="button" class="icon-button" @ref="_button" title="Export this category…" aria-label="Export this category" aria-haspopup="true"
+        aria-expanded="@_open.ToString().ToLowerInvariant()" disabled="@(Count == 0)" @onclick="Toggle">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 16v4h14v-4"/></svg>
+</button>
+@if (_open)
+{
+    <div class="account-backdrop" @onclick="Close"></div>
+    <div class="export-menu" role="menu" style="top: @(_top)px; right: @(_right)px" @onkeydown="OnKey">
+        <button type="button" role="menuitem" @onclick="Email">✉ Email…</button>
+        <hr />
+        <button type="button" role="menuitem" @onclick="() => Download(FileExport.Markdown(WorkspaceTitle, ScopeName, Notes))">Markdown (.md)</button>
+        <button type="button" role="menuitem" @onclick="() => Download(FileExport.Csv(WorkspaceTitle, ScopeName, Notes))">CSV (.csv)</button>
+        <button type="button" role="menuitem" @onclick="() => Download(FileExport.Xlsx(WorkspaceTitle, ScopeName, Notes))">Excel (.xlsx)</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string WorkspaceTitle { get; set; } = "";
+    [Parameter, EditorRequired] public string ScopeName { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ActionItemDto> Notes { get; set; } = [];
+
+    /// <summary>The email option opens the existing share dialog, which the page owns.</summary>
+    [Parameter] public EventCallback OnEmail { get; set; }
+
+    private ElementReference _button;
+    private bool _open;
+    private double _top, _right;
+
+    private int Count => EmailExport.Shareable(Notes).Count;
+
+    // The tab bar scrolls, which would clip an absolutely positioned menu, so the menu is position: fixed under the button.
+    private async Task Toggle()
+    {
+        if (_open) { _open = false; return; }
+        try
+        {
+            var a = await JS.InvokeAsync<double[]>("actynote.anchorOf", _button);
+            _top = a[1] + 4;
+            _right = Math.Max(8, a[2] - a[0]);
+        }
+        catch (JSException) { _top = 96; _right = 16; }
+        _open = true;
+    }
+
+    private void Close() => _open = false;
+
+    private async Task Email()
+    {
+        _open = false;
+        await OnEmail.InvokeAsync();
+    }
+
+    private async Task Download(ExportFile file)
+    {
+        _open = false;
+        await JS.InvokeVoidAsync("actynote.downloadFile", file.FileName, file.ContentType, file.Content);
+    }
+
+    private void OnKey(KeyboardEventArgs e) { if (e.Key == "Escape") _open = false; }
+}
