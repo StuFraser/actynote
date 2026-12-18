@@ -162,10 +162,14 @@
             <p class="muted small">Start with the defaults. If a local model gives incomplete results, its server may be using a smaller context; adjust it in Advanced model settings.</p>
             <details>
                 <summary>Advanced model settings</summary>
-            <div class="field-row">
-                <div>
-                    <label for="m-ctx">Context window (tokens)</label>
-                    <input id="m-ctx" type="number" @bind="_mCtx" disabled="@_busy" />
+            <div class="context-slider">
+                <div class="context-slider-heading">
+                    <label for="m-ctx">Context window</label>
+                    <output for="m-ctx">@FormatContext(_mCtx)</output>
+                </div>
+                <input id="m-ctx" type="range" min="0" max="6" step="1" aria-label="Context window" @bind="_mCtxSliderIndex" @bind:event="oninput" disabled="@_busy" />
+                <div class="context-slider-ticks" aria-hidden="true">
+                    <span>4k</span><span>8k</span><span>16k</span><span>32k</span><span>64k</span><span>128k</span><span>256k</span>
                 </div>
             </div>
             <p class="muted small">
@@ -239,6 +243,15 @@
     private AiModelDto? _editingModel;
     private string _mId = "", _mName = "";
     private int _mCtx = 8192;
+    private int _mCtxSliderIndex
+    {
+        get
+        {
+            var index = (int)Math.Round(Math.Log2(Math.Max(_mCtx, 4096) / 4096d));
+            return Math.Clamp(index, 0, 6);
+        }
+        set => _mCtx = 4096 << Math.Clamp(value, 0, 6);
+    }
     private ResponseFormatMode _mFmt = ResponseFormatMode.JsonSchema;
     private ThinkingMode _mThink = ThinkingMode.Default;
     private bool _mDefault;
@@ -363,6 +376,10 @@
     }
 
     private AiModelRequest BuildModel() => new(_mId.Trim(), string.IsNullOrWhiteSpace(_mName) ? null : _mName.Trim(), _mCtx, _mFmt, _mDefault, _mThink);
+
+    private static string FormatContext(int tokens) => tokens >= 1_000_000
+        ? $"{tokens / 1_048_576d:0.#}M tokens"
+        : $"{tokens / 1_024d:0.#}k tokens";
 
     private async Task SaveModel()
     {
