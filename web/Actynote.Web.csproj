@@ -6,6 +6,10 @@
     <RootNamespace>Actynote.Web</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.4">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <ProjectReference Include="..\application\Actynote.Application.csproj" />
     <ProjectReference Include="..\core\Actynote.Core.csproj" />
     <ProjectReference Include="..\data\Actynote.Data.csproj" />

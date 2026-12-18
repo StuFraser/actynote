@@ -31,13 +31,13 @@ public class AiValidationTests
     [Fact]
     public void ModelRules()
     {
-        Assert.Null(AiValidation.ValidateModel(new("llama3.1:8b", null, 8192, 2048, ResponseFormatMode.JsonSchema, false)));
-        Assert.NotNull(AiValidation.ValidateModel(new("", null, 8192, 2048, ResponseFormatMode.JsonSchema, false)));
-        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 100, 50, ResponseFormatMode.JsonSchema, false)));
-        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 8192, 2048, ResponseFormatMode.JsonSchema, false, (ThinkingMode)99)));
-        Assert.Null(AiValidation.ValidateModel(new("m", null, 8192, 2048, ResponseFormatMode.JsonSchema, false, ThinkingMode.Off)));
-        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 8192, 8192, ResponseFormatMode.JsonSchema, false)));
-        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 8192, 2048, (ResponseFormatMode)99, false)));
+        Assert.Null(AiValidation.ValidateModel(new("llama3.1:8b", null, 8192, ResponseFormatMode.JsonSchema, false)));
+        Assert.NotNull(AiValidation.ValidateModel(new("", null, 8192, ResponseFormatMode.JsonSchema, false)));
+        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 100, ResponseFormatMode.JsonSchema, false)));
+        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 4_000_001, ResponseFormatMode.JsonSchema, false)));
+        Assert.Null(AiValidation.ValidateModel(new("m", null, 8192, ResponseFormatMode.JsonSchema, false, ThinkingMode.Off)));
+        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 8192, ResponseFormatMode.JsonSchema, false, (ThinkingMode)99)));
+        Assert.NotNull(AiValidation.ValidateModel(new("m", null, 8192, (ResponseFormatMode)99, false)));
     }
 
     [Fact]
