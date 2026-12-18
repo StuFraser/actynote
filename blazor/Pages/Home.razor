@@ -142,6 +142,10 @@
                 <div class="extraction-error" role="alert">
                     <strong>The extraction couldn’t finish.</strong>
                     <p>@_run.Error</p>
+                    <button type="button" class="primary retry-extraction" @onclick="ConfirmReextract"
+                            disabled="@(_workspace is null || _workspace.IsArchived || IsExtracting || _saving)">
+                        Retry extraction
+                    </button>
                 </div>
             }
             @if (_actions.Count > 0)

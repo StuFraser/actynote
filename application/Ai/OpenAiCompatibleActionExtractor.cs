@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Actynote.Core.Contracts;
@@ -148,16 +149,18 @@ public sealed class OpenAiCompatibleActionExtractor(
                 break;
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, _opt.BaseUrl.TrimEnd('/') + "/chat/completions")
+        // Newer OpenAI models (including GPT-5) require max_completion_tokens. Keep the
+        // broadly supported max_tokens parameter by default, and retry only when the API
+        // explicitly rejects it and tells us which replacement to use.
+        var (statusCode, raw) = await SendAsync(body, ct);
+        if (statusCode == HttpStatusCode.BadRequest && RequiresMaxCompletionTokens(raw))
         {
-            Content = JsonContent.Create(body),
-        };
-        if (!string.IsNullOrEmpty(_opt.ApiKey))
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _opt.ApiKey);
+            body.Remove("max_tokens");
+            body["max_completion_tokens"] = outputTokens;
+            (statusCode, raw) = await SendAsync(body, ct);
+        }
 
-        using var response = await http.SendAsync(request, ct);
-        var raw = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
+        if ((int)statusCode < 200 || (int)statusCode >= 300)
         {
             // The provider controls this body and can echo the Authorization header. Don't persist it
             // in ExtractionRun.Error or Warnings, which are returned to the browser. Extract only a
@@ -166,8 +169,8 @@ public sealed class OpenAiCompatibleActionExtractor(
             if (!string.IsNullOrEmpty(_opt.ApiKey))
                 providerMessage = providerMessage?.Replace(_opt.ApiKey, "[redacted]", StringComparison.Ordinal);
             throw new ExtractionFailedException(string.IsNullOrWhiteSpace(providerMessage)
-                ? $"Provider returned HTTP {(int)response.StatusCode}."
-                : $"Provider returned HTTP {(int)response.StatusCode}: {providerMessage}");
+                ? $"Provider returned HTTP {(int)statusCode}."
+                : $"Provider returned HTTP {(int)statusCode}: {providerMessage}");
         }
 
         // A provider can also echo the credential inside a successful JSON response (including the
@@ -217,6 +220,28 @@ public sealed class OpenAiCompatibleActionExtractor(
         }
 
         return new Completion(content, model, finish, usage);
+    }
+
+    private async Task<(HttpStatusCode StatusCode, string Raw)> SendAsync(JsonObject body, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, _opt.BaseUrl.TrimEnd('/') + "/chat/completions")
+        {
+            Content = JsonContent.Create(body),
+        };
+        if (!string.IsNullOrEmpty(_opt.ApiKey))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _opt.ApiKey);
+
+        using var response = await http.SendAsync(request, ct);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(ct));
+    }
+
+    private static bool RequiresMaxCompletionTokens(string raw)
+    {
+        var message = ReadProviderErrorMessage(raw);
+        return message is not null
+               && message.Contains("max_tokens", StringComparison.OrdinalIgnoreCase)
+               && message.Contains("max_completion_tokens", StringComparison.OrdinalIgnoreCase)
+               && message.Contains("not supported", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? ReadMessageContent(JsonNode? content)

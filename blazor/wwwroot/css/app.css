@@ -372,6 +372,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .context-slider input[type="range"] { display: block; width: 100%; margin: 14px 0 3px; accent-color: var(--accent); cursor: pointer; }
 .context-slider input[type="range"]:disabled { cursor: not-allowed; opacity: .55; }
 .context-slider-ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; padding: 0 2px; }
+.retry-extraction { margin-top: 4px; }
 .field-label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
 .swatches { display: flex; gap: 10px; }
 .swatch-choice { width: 30px; height: 30px; border-radius: 50%; border: 1px solid rgba(36,38,76,0.18); cursor: pointer; padding: 0; }
