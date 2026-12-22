@@ -42,7 +42,6 @@ builder.Services.AddScoped<UserProvisioner>();
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? throw new InvalidOperationException("ConnectionStrings__Postgres is not configured.");
 builder.Services.AddDbContext<ActynoteDbContext>(o => o.UseNpgsql(connectionString));
-builder.Services.Configure<AiProviderOptions>(builder.Configuration.GetSection(AiProviderOptions.Section));
 builder.Services.AddSingleton(new SecretProtector(builder.Configuration["Encryption:Key"] ?? builder.Configuration["Encryption__Key"]));
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient(AzureDevOpsTarget.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

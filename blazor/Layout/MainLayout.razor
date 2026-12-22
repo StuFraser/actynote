@@ -35,11 +35,11 @@
                 }
                 @if (!Auth.Settings.IsEnabled)
                 {
-                    <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI settings">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 15 .08.08a1.8 1.8 0 1 1-2.55 2.55l-.08-.08a1.8 1.8 0 0 0-3.06 1.27v.23a1.8 1.8 0 1 1-3.6 0v-.12a1.8 1.8 0 0 0-3.07-1.27l-.08.08a1.8 1.8 0 1 1-2.55-2.55l.08-.08a1.8 1.8 0 0 0-1.27-3.06h-.23a1.8 1.8 0 1 1 0-3.6h.12a1.8 1.8 0 0 0 1.27-3.07l-.08-.08a1.8 1.8 0 1 1 2.55-2.55l.08.08a1.8 1.8 0 0 0 3.06-1.27v-.23a1.8 1.8 0 1 1 3.6 0v.12a1.8 1.8 0 0 0 3.07 1.27l.08-.08a1.8 1.8 0 1 1 2.55 2.55l-.08.08a1.8 1.8 0 0 0 1.27 3.06h.23a1.8 1.8 0 1 1 0 3.6h-.12A1.8 1.8 0 0 0 19.4 15Z"/></svg>
+                    <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI providers and models">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7M9 12h.01M15 12h.01M9.5 15h5"/></svg>
                     </button>
-                    <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Integrations (GitHub, Jira, Trello, Azure DevOps)" aria-label="Integrations">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="m8.1 8.1 2.2 6.2m5.6-6.2-2.2 6.2"/></svg>
+                    <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Connected services: GitHub, Jira, Trello, Azure DevOps" aria-label="Connected services and integrations">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M8 12H5.5A2.5 2.5 0 0 1 3 9.5v-2A2.5 2.5 0 0 1 5.5 5H8m8 7h2.5a2.5 2.5 0 0 1 2.5 2.5v2a2.5 2.5 0 0 1-2.5 2.5H16M12 8V5.5A2.5 2.5 0 0 1 14.5 3h2A2.5 2.5 0 0 1 19 5.5V8m-7 8v2.5a2.5 2.5 0 0 1-2.5 2.5h-2A2.5 2.5 0 0 1 5 18.5V16"/></svg>
                     </button>
                     <AccountMenu />
                 }
@@ -47,11 +47,11 @@
                 {
                     <AuthorizeView>
                         <Authorized>
-                            <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI settings">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 15 .08.08a1.8 1.8 0 1 1-2.55 2.55l-.08-.08a1.8 1.8 0 0 0-3.06 1.27v.23a1.8 1.8 0 1 1-3.6 0v-.12a1.8 1.8 0 0 0-3.07-1.27l-.08.08a1.8 1.8 0 1 1-2.55-2.55l.08-.08a1.8 1.8 0 0 0-1.27-3.06h-.23a1.8 1.8 0 1 1 0-3.6h.12a1.8 1.8 0 0 0 1.27-3.07l-.08-.08a1.8 1.8 0 1 1 2.55-2.55l.08.08a1.8 1.8 0 0 0 3.06-1.27v-.23a1.8 1.8 0 1 1 3.6 0v.12a1.8 1.8 0 0 0 3.07 1.27l.08-.08a1.8 1.8 0 1 1 2.55 2.55l-.08.08a1.8 1.8 0 0 0 1.27 3.06h.23a1.8 1.8 0 1 1 0 3.6h-.12A1.8 1.8 0 0 0 19.4 15Z"/></svg>
+                            <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI providers and models">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7M9 12h.01M15 12h.01M9.5 15h5"/></svg>
                             </button>
-                            <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Integrations (GitHub, Jira, Trello, Azure DevOps)" aria-label="Integrations">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="m8.1 8.1 2.2 6.2m5.6-6.2-2.2 6.2"/></svg>
+                            <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Connected services: GitHub, Jira, Trello, Azure DevOps" aria-label="Connected services and integrations">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M8 12H5.5A2.5 2.5 0 0 1 3 9.5v-2A2.5 2.5 0 0 1 5.5 5H8m8 7h2.5a2.5 2.5 0 0 1 2.5 2.5v2a2.5 2.5 0 0 1-2.5 2.5H16M12 8V5.5A2.5 2.5 0 0 1 14.5 3h2A2.5 2.5 0 0 1 19 5.5V8m-7 8v2.5a2.5 2.5 0 0 1-2.5 2.5h-2A2.5 2.5 0 0 1 5 18.5V16"/></svg>
                             </button>
                             <AccountMenu />
                         </Authorized>
@@ -89,7 +89,13 @@
     private bool IsHelpPage => CurrentPath.Equals("help", StringComparison.OrdinalIgnoreCase);
     private string _lookupText = "";
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += OnLocationChanged;
+        AiState.OpenRequested += OpenAiSettings;
+    }
+
+    private void OpenAiSettings() => _ = InvokeAsync(() => { _aiSettings = true; StateHasChanged(); });
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
         _ = InvokeAsync(StateHasChanged);
@@ -113,5 +119,9 @@
         _findOpen = false;
     }
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        AiState.OpenRequested -= OpenAiSettings;
+    }
 }

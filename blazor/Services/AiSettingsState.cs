@@ -4,5 +4,7 @@ namespace Actynote.Blazor.Services;
 public sealed class AiSettingsState
 {
     public event Action? Changed;
+    public event Action? OpenRequested;
     public void NotifyChanged() => Changed?.Invoke();
+    public void RequestOpen() => OpenRequested?.Invoke();
 }

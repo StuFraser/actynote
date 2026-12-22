@@ -66,8 +66,7 @@ non-reasoning models (e.g. Llama 3.1) and for services
 that reject the parameter; DeepSeek-R1 ignores it. API keys are encrypted at rest and are
 never sent back to the browser. The model for each extraction is picked from a dropdown.
 
-The `AiProvider__*` settings in `local.settings.json` are only a **fallback**, used
-when no model has been configured in the app.
+Configure an AI provider and model in the app before running an extraction. There is no app-wide default or fallback model.
 
 **Window size affects quality.** The context window you give a model decides how big each
 extraction window is, and smaller windows often surface more (and more detailed) notes at
@@ -189,8 +188,7 @@ The API host is `web/Actynote.Web.csproj` (ASP.NET Core), with native MVC contro
 cp local.settings.sample.json local.settings.json   # gitignored
 ```
 
-Then edit `local.settings.json`. You can leave the `AiProvider__*` settings out and
-configure providers in the app instead (⚙ in the top bar).
+Then edit `local.settings.json`. AI providers and models are configured in the app (⚙ in the top bar); there is no app-wide fallback.
 
 | Setting | Example | Notes |
 |---------|---------|-------|
@@ -200,13 +198,6 @@ configure providers in the app instead (⚙ in the top bar).
 | `Auth__Authority` | `https://<name>.ciamlogin.com/<tenant-id>/v2.0` | Entra External ID only. Where the API loads signing keys and the expected issuer from. Leave empty for a workforce tenant |
 | `Auth__ClaimOrphanedData` | `true` / `false` | One-off: the first *new* user to sign in takes over rows created before auth existed (otherwise they are invisible to everyone). Turn on for that first sign-in, then off |
 | `Encryption__Key` | *(32 random bytes, base64)* | `openssl rand -base64 32`. Needed to store API keys; back it up, as losing it makes stored keys unreadable |
-| `AiProvider__BaseUrl` | `http://mini.lan:11434/v1` | **Fallback only**, used when no model is configured in the app. Include the `/v1` |
-| `AiProvider__Model` | `llama3.1:8b` | Fallback |
-| `AiProvider__ApiKey` | `ollama` | Fallback. Any non-empty value works for Ollama |
-| `AiProvider__ContextTokens` | `8192` | Fallback. Match the server (e.g. `OLLAMA_CONTEXT_LENGTH`) |
-| `AiProvider__SafetyMargin` | `0.1` | Used for all models |
-| `AiProvider__ResponseFormat` | `JsonSchema` | Fallback. `JsonObject` or `None` for backends without schema support |
-| `AiProvider__TimeoutSeconds` | `300` | Fallback |
 | `Cors__Origins__0` | `http://localhost:5189` | Allowed Blazor origin; configure additional indexed values for more origins |
 
 ### 3. Create the database

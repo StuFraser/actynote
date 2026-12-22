@@ -4,7 +4,7 @@ namespace Actynote.Application.Ai;
 
 /// <summary>
 /// Any OpenAI-compatible chat-completions endpoint (Ollama, LM Studio, OpenAI, Azure, OpenRouter...).
-/// Bound from the "AiProvider" config section. Used as a fallback when no model is configured in the database (see AiConfigResolver).
+/// Resolved from a configured provider and model in the database.
 /// </summary>
 public sealed class AiProviderOptions
 {

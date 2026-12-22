@@ -13,13 +13,6 @@
     "Trello__ClientId": "<optional: client id of the Trello Power-Up OAuth 2.0 app (public client, callback URL = <front end origin>/trello-callback.html); enables Connect with Trello>",
     "Trello__ClientSecret": "",
     "Planner__ClientId": "<optional: application (client) id of the Entra app registration for Microsoft Planner (multitenant; redirect URI = <front end origin>/trello-callback.html under Mobile and desktop, or Web with a secret); enables Connect with Microsoft>",
-    "Planner__ClientSecret": "",
-    "AiProvider__BaseUrl": "http://<ollama-host>:11434/v1",
-    "AiProvider__Model": "llama3.1:8b",
-    "AiProvider__ApiKey": "ollama",
-    "AiProvider__ContextTokens": "8192",
-    "AiProvider__SafetyMargin": "0.1",
-    "AiProvider__ResponseFormat": "JsonSchema",
-    "AiProvider__TimeoutSeconds": "300"
+    "Planner__ClientSecret": ""
   }
 }

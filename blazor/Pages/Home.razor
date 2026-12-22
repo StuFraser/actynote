@@ -63,8 +63,8 @@
                     <h3 id="extraction-options-heading">Extraction Options</h3>
                     <label class="extraction-setting">
                         <span>Model</span>
-                        <select class="model-picker" aria-label="AI model for extraction" title="Model used for the next extraction" @bind="ChosenModel" disabled="@(IsExtracting || _workspace.IsArchived)">
-                            <option value="">@DefaultModelLabel</option>
+                        <select class="model-picker" aria-label="AI model for extraction" title="Model used for the next extraction" @bind="ChosenModel" disabled="@(IsExtracting || _workspace.IsArchived || _models.Count == 0)">
+                            <option value="">@(_models.Count == 0 ? "No model selected" : DefaultModelLabel)</option>
                             @foreach (var m in _models) { <option value="@m.Id">@m.Label</option> }
                         </select>
                     </label>
@@ -969,9 +969,17 @@
         ClearSelection();
     }
 
-    private void OpenNew() { _replacing = false; _showDialog = true; }
+    private void OpenNew()
+    {
+        if (_models.Count == 0) { AiState.RequestOpen(); return; }
+        _replacing = false; _showDialog = true;
+    }
 
-    private void OpenReplace() { _replacing = true; _showDialog = true; }
+    private void OpenReplace()
+    {
+        if (_models.Count == 0) { AiState.RequestOpen(); return; }
+        _replacing = true; _showDialog = true;
+    }
 
     private async Task SubmitSource((string Text, SegmentationStrategyKind? Strategy, Guid? ModelId, string? Title) input)
     {
@@ -998,6 +1006,7 @@
 
     private async Task ConfirmReextract()
     {
+        if (_models.Count == 0) { AiState.RequestOpen(); return; }
         if (_actions.Any(a => !a.IsManual) &&
             !await Dialogs.ConfirmAsync("Re-extract this document?",
                 "Re-extracting replaces all extracted notes, including any edits you've made to them and any you've moved into categories.\n\nCategories themselves are kept.",
@@ -1009,6 +1018,7 @@
     private async Task StartExtraction()
     {
         if (_workspace is null) return;
+        if (_models.Count == 0) { AiState.RequestOpen(); return; }
         try
         {
             _progressHidden = false;

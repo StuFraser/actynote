@@ -1,16 +1,15 @@
 using Actynote.Data;
 using Actynote.Data.Security;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 
 namespace Actynote.Application.Ai;
 
 /// <summary>
 /// Turns "which model?" into a concrete <see cref="AiProviderOptions"/>:
-/// the requested model, else the default model, else the AiProvider__* config section.
+/// the requested model, else the workspace default model.
 /// </summary>
-public sealed class AiConfigResolver(ActynoteDbContext db, SecretProtector secrets, IOptions<AiProviderOptions> fallback)
+public sealed class AiConfigResolver(ActynoteDbContext db, SecretProtector secrets)
 {
     public async Task<AiProviderOptions> ResolveAsync(Guid? aiModelId, CancellationToken ct)
     {
@@ -32,14 +31,11 @@ public sealed class AiConfigResolver(ActynoteDbContext db, SecretProtector secre
                 ResponseFormat = model.ResponseFormat,
                 Thinking = model.Thinking,
                 TimeoutSeconds = p.TimeoutSeconds,
-                SafetyMargin = fallback.Value.SafetyMargin,
+                SafetyMargin = 0.1,
             };
         }
 
-        var cfg = fallback.Value;
-        if (string.IsNullOrWhiteSpace(cfg.BaseUrl) || string.IsNullOrWhiteSpace(cfg.Model))
-            throw new ExtractionFailedException("No AI model is configured. Add a provider and model in AI settings (the ⚙ button).");
-        return cfg;
+        throw new ExtractionFailedException("No AI model is configured. Add a provider and model in AI settings.");
     }
 }
 
