@@ -17,7 +17,9 @@ public sealed class AiConfigResolver(ActynoteDbContext db, SecretProtector secre
         var model = aiModelId is Guid id
             ? await query.FirstOrDefaultAsync(m => m.Id == id, ct)
             : null;
-        // A requested model that has since been deleted falls back to the default rather than failing the run.
+        if (aiModelId is not null && model is null)
+            throw new ExtractionFailedException("The AI model selected for this extraction was deleted before the run completed. Select an available model and start a new extraction.");
+
         model ??= await query.FirstOrDefaultAsync(m => m.IsDefault, ct);
 
         if (model?.Provider is { } p)
@@ -35,7 +37,9 @@ public sealed class AiConfigResolver(ActynoteDbContext db, SecretProtector secre
             };
         }
 
-        throw new ExtractionFailedException("No AI model is configured. Add a provider and model in AI settings.");
+        throw new ExtractionFailedException(aiModelId is null
+            ? "The default AI model or its provider was deleted before this extraction started. Choose an available model in AI settings and start a new extraction."
+            : "The AI model's provider was deleted before this extraction started. Choose an available model in AI settings and start a new extraction.");
     }
 }
 

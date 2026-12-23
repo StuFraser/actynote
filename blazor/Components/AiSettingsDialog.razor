@@ -4,7 +4,15 @@
 
 <div class="dialog-backdrop" @onclick="Close">
     <div class="dialog ai-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-title" @onclick:stopPropagation="true">
-        <h2 id="ai-title">AI providers and models</h2>
+        @if (_view == View.Model)
+        {
+            <h2 id="ai-title">@(_editingModel is null ? "Add model" : "Edit model")</h2>
+            <p class="muted">Provider: @_modelProvider!.Name</p>
+        }
+        else
+        {
+            <h2 id="ai-title">AI providers</h2>
+        }
 
         @if (_error is not null)
         {
@@ -94,6 +102,7 @@
 
             <label for="p-url">Base URL <span class="muted small">(include /v1)</span></label>
             <input id="p-url" type="text" @bind="_pUrl" @bind:event="oninput" disabled="@_busy" placeholder="http://localhost:11434/v1" />
+            <p class="muted small">HTTPS is recommended to protect your documents and API key while they travel to the provider. HTTP connections can be observed or altered by someone who can access the network path.</p>
 
             <label for="p-key">API key</label>
             @if (!KeyInputShown)
@@ -141,8 +150,6 @@
         }
         else
         {
-            <h3>@(_editingModel is null ? "Add model" : "Edit model") <span class="muted small">on @_modelProvider!.Name</span></h3>
-
             <label for="m-id">Model ID</label>
             <input id="m-id" type="text" list="m-options" @bind="_mId" @bind:event="oninput" disabled="@_busy" placeholder="e.g. llama3.1:8b" />
             <datalist id="m-options">
@@ -327,6 +334,14 @@
 
     private async Task SaveProvider()
     {
+        if (Uri.TryCreate(_pUrl.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp)
+        {
+            var acknowledged = await Dialogs.ConfirmAsync("Use an HTTP provider?",
+                "This provider uses an unencrypted connection. Someone with access to the network path may be able to read or alter documents sent to the provider and capture its API key. Continue only if you trust the network and endpoint.",
+                "Use HTTP anyway", "Go back", danger: true);
+            if (!acknowledged) return;
+        }
+
         _busy = true; _error = null;
         try
         {

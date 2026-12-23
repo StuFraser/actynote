@@ -35,7 +35,7 @@
                 }
                 @if (!Auth.Settings.IsEnabled)
                 {
-                    <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI providers and models">
+                    <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers" aria-label="AI providers">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7M9 12h.01M15 12h.01M9.5 15h5"/></svg>
                     </button>
                     <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Connected services: GitHub, Jira, Trello, Azure DevOps" aria-label="Connected services and integrations">
@@ -47,7 +47,7 @@
                 {
                     <AuthorizeView>
                         <Authorized>
-                            <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers and models" aria-label="AI providers and models">
+                            <button type="button" class="icon-button" @onclick="() => _aiSettings = true" title="AI providers" aria-label="AI providers">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7M9 12h.01M15 12h.01M9.5 15h5"/></svg>
                             </button>
                             <button type="button" class="icon-button" @onclick="() => _integrations = true" title="Connected services: GitHub, Jira, Trello, Azure DevOps" aria-label="Connected services and integrations">

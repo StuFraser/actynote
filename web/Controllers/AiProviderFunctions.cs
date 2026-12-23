@@ -59,10 +59,11 @@ public sealed class AiProviderFunctions(ActynoteDbContext db, SecretProtector se
 
         var p = await db.AiProviders.Include(x => x.Models).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null) return new NotFoundResult();
+        if (!string.Equals(p.BaseUrl, AiValidation.NormaliseBaseUrl(body.BaseUrl), StringComparison.OrdinalIgnoreCase))
+            return new BadRequestObjectResult("A provider's base URL can't be changed after creation. Add a new provider for the new endpoint.");
         if (await NameTaken(body.Name, id, ct)) return new ConflictObjectResult($"A provider named '{body.Name.Trim()}' already exists.");
 
         p.Name = body.Name.Trim();
-        p.BaseUrl = AiValidation.NormaliseBaseUrl(body.BaseUrl);
         p.TimeoutSeconds = body.TimeoutSeconds;
         try { ApplyKey(p, body.ApiKey); }
         catch (SecretProtectionException ex) { return new ObjectResult(ex.Message) { StatusCode = 500 }; }

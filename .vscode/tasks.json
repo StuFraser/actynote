@@ -2,18 +2,26 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "build (web)",
+      "label": "build (API + UI)",
       "type": "process",
       "command": "dotnet",
-      "args": ["build", "${workspaceFolder}/web/Actynote.Web.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "args": [
+        "build",
+        "${workspaceFolder}/Actynote.slnx",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": "$msCompile"
     },
     {
-      "label": "wait for web api",
+      "label": "wait for API",
       "type": "shell",
       "command": "bash",
-      "args": ["-c", "for i in $(seq 1 180); do (exec 3<>/dev/tcp/127.0.0.1/5080) 2>/dev/null && { echo 'Web API is up'; exit 0; }; sleep 1; done; echo 'Timed out waiting for the Web API on :5080'; exit 1"],
+      "args": [
+        "-c",
+        "for i in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/5080) 2>/dev/null && exit 0; sleep 1; done; echo 'API did not start on port 5080'; exit 1"
+      ],
       "problemMatcher": [],
       "presentation": { "reveal": "silent" }
     }
