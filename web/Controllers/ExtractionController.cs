@@ -10,7 +10,7 @@ namespace Actynote.Web.Controllers;
 
 [ApiController]
 [Route("api")]
-public sealed class ExtractionController(ActynoteDbContext db, QueuedExtractionWorker queue) : ControllerBase
+public sealed class ExtractionController(ActynoteDbContext db, ExtractionTaskManager tasks) : ControllerBase
 {
     [HttpPost("workspaces/{id:guid}/extract")]
     public async Task<IActionResult> Start(Guid id, CancellationToken ct)
@@ -32,16 +32,18 @@ public sealed class ExtractionController(ActynoteDbContext db, QueuedExtractionW
         if (active is not null && await ExtractionRunReaper.FailIfStaleAsync(db, active, ct)) active = null;
         if (active is not null) return Conflict(active.ToDto());
 
-        var run = new ExtractionRun
         {
-            Id = Guid.CreateVersion7(), WorkspaceId = id, Status = ExtractionRunStatus.Queued,
-            AiModelId = modelId, MergeLevel = mergeLevel ?? MergeLevel.Medium,
-            Detail = detail ?? ExtractionDetail.Balanced, CreatedAt = DateTimeOffset.UtcNow,
-        };
-        db.ExtractionRuns.Add(run);
-        await db.SaveChangesAsync(ct);
-        queue.Enqueue(run.Id);
-        return Accepted($"/api/runs/{run.Id}", run.ToDto());
+            var run = new ExtractionRun
+            {
+                Id = Guid.CreateVersion7(), WorkspaceId = id, Status = ExtractionRunStatus.Queued,
+                AiModelId = modelId, MergeLevel = mergeLevel ?? MergeLevel.Medium,
+                Detail = detail ?? ExtractionDetail.Balanced, CreatedAt = DateTimeOffset.UtcNow,
+            };
+            db.ExtractionRuns.Add(run);
+            await db.SaveChangesAsync(ct);
+            tasks.Start(run.Id);
+            return Accepted($"/api/runs/{run.Id}", run.ToDto());
+        }
     }
 
     [HttpGet("runs/{id:guid}")]

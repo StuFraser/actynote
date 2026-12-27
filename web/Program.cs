@@ -63,8 +63,8 @@ builder.Services.AddSingleton<ActionExtractorFactory>();
 builder.Services.AddScoped<WorkspaceService>();
 builder.Services.AddSingleton<SourceFileExtractor>();
 builder.Services.AddScoped<ExtractionRunner>();
-builder.Services.AddSingleton<QueuedExtractionWorker>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<QueuedExtractionWorker>());
+builder.Services.AddSingleton<ExtractionTaskManager>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ExtractionTaskManager>());
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
