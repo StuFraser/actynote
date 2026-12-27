@@ -3,6 +3,7 @@
 # Build output
 bin/
 obj/
+**/.build/
 *.user
 .vs/
 .idea/

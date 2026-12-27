@@ -27,8 +27,15 @@ public sealed class BenchConfig
         if (cfg.Models.Count == 0) throw new InvalidOperationException("Config needs at least one model.");
         if (cfg.Profiles.Count == 0) cfg.Profiles.Add(new ProfileEntry { Name = "default", ContextTokens = 8192 });
         foreach (var m in cfg.Models)
-            if (string.IsNullOrWhiteSpace(m.Name) || string.IsNullOrWhiteSpace(m.BaseUrl) || string.IsNullOrWhiteSpace(m.Model))
-                throw new InvalidOperationException("Every model needs name, baseUrl and model.");
+        {
+            if (string.IsNullOrWhiteSpace(m.Name) || string.IsNullOrWhiteSpace(m.Model))
+                throw new InvalidOperationException("Every model needs name and model.");
+            if (m.Provider.Equals("openai-compatible", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(m.BaseUrl))
+                throw new InvalidOperationException($"Model '{m.Name}' needs baseUrl for the openai-compatible provider.");
+            if (!m.Provider.Equals("openai-compatible", StringComparison.OrdinalIgnoreCase)
+                && !m.Provider.Equals("apple-foundation-models", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Unknown provider '{m.Provider}' on model '{m.Name}'.");
+        }
         return cfg;
     }
 }
@@ -36,6 +43,8 @@ public sealed class BenchConfig
 public sealed class ModelEntry
 {
     public string Name { get; set; } = "";
+    /// <summary>openai-compatible (default) or apple-foundation-models.</summary>
+    public string Provider { get; set; } = "openai-compatible";
     public string BaseUrl { get; set; } = "";
     public string Model { get; set; } = "";
     /// <summary>Literal key (fine for Ollama). Prefer <see cref="ApiKeyEnv"/> for hosted providers so keys never reach a file.</summary>

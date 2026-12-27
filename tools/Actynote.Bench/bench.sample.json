@@ -4,6 +4,12 @@
   "details": ["Brief", "Balanced", "Detailed"],
   "models": [
     {
+      "name": "apple-foundation-model",
+      "provider": "apple-foundation-models",
+      "model": "apple-foundation-model",
+      "timeoutSeconds": 300
+    },
+    {
       "name": "llama3.1-8b",
       "baseUrl": "http://localhost:11434/v1",
       "model": "llama3.1:8b",
@@ -29,6 +35,7 @@
     }
   ],
   "profiles": [
-    { "name": "16k-low", "contextTokens": 16384, "mergeLevel": "Low" }
+    { "name": "16k-low", "contextTokens": 16384, "mergeLevel": "Low" },
+    { "name": "apple-4k-low", "contextTokens": 4096, "mergeLevel": "Low" }
   ]
 }

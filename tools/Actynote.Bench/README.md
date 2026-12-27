@@ -16,6 +16,22 @@ The sample config runs `llama3.1:8b` and `qwen3.5:9b` at the same 16k context pr
 then compares Brief, Balanced and Detailed on sample `01`. Change the context value to match the actual Ollama
 model settings before comparing with app runs. Add more document prefixes or profiles for broader comparisons.
 
+## Apple on-device models
+
+On a Mac running macOS 26 or later with Apple Intelligence available, use the native Apple Foundation Models
+framework through the included Swift bridge. The first run builds that bridge with the installed Xcode toolchain.
+The model runs locally on the Mac; no endpoint or API key is used. The bridge reads the current system model’s
+context size at startup. Select a profile at or below that size; the included 4k profile is a conservative option:
+
+```bash
+dotnet run --project tools/Actynote.Bench -- --config tools/Actynote.Bench/bench.json \\
+  --docs 01 --models apple-foundation-model --profiles apple-4k-low
+```
+
+The profile cap applies to the whole prompt. A sample longer than the available room is split by the existing
+window planner. The Apple framework chooses its on-device model; `model` is a report label rather than a downloadable
+model identifier. Model availability depends on the Mac, Apple Intelligence settings, and the system model download.
+
 A profile can set `"mergeLevel": "Low" | "Medium" | "Aggressive"` (default Medium). Older configs without a `details`
 array continue to run Balanced only. Add `"details": ["Brief", "Balanced", "Detailed"]` to compare all levels.
 
@@ -41,3 +57,4 @@ tokens, and seconds.
 - Flag counts and merging in the database layer (`ActionItemLink`, `NoteGraph`) aren't exercised.
 - Ollama only honours the context window you configured server-side (`num_ctx`); the profile sets how the app windows the
   document, not what the server allows.
+- Apple Foundation Models report no token usage through this bridge, so token columns remain empty for Apple runs.

@@ -56,10 +56,26 @@ foreach (var f in files)
     catch (Exception ex) { Console.Error.WriteLine($"skipping {Path.GetFileName(f)}: {ex.Message}"); }
 }
 
-int total = docs.Count * models.Count * profiles.Count * details.Count * repeats;
-Console.WriteLine($"{docs.Count} document(s) x {models.Count} model(s) x {profiles.Count} profile(s) x {details.Count} detail level(s) x {repeats} run(s) = {total} run(s)");
-
 var report = new BenchReport { StartedAt = DateTimeOffset.UtcNow, SamplesDir = Path.GetFullPath(opts.SamplesDir) };
+AppleFoundationBridge? appleBridge = null;
+if (models.Any(m => m.Provider.Equals("apple-foundation-models", StringComparison.OrdinalIgnoreCase)))
+{
+    try { appleBridge = await AppleFoundationBridge.StartAsync(FindAppleBridgePackage()); }
+    catch (Exception ex) { Console.Error.WriteLine($"Could not start Apple Foundation Models bridge: {ex.Message}"); return 2; }
+    if (!profiles.Any(p => p.ContextTokens <= appleBridge.ContextTokens))
+    {
+        Console.Error.WriteLine($"No selected profile fits Apple Foundation Models’ {appleBridge.ContextTokens}-token context. Add a profile at or below that value or select one with --profiles.");
+        await appleBridge.DisposeAsync();
+        return 2;
+    }
+}
+var profilesByModel = models.ToDictionary(m => m, m => m.Provider.Equals("apple-foundation-models", StringComparison.OrdinalIgnoreCase)
+    ? profiles.Where(p => p.ContextTokens <= appleBridge!.ContextTokens).ToList()
+    : profiles);
+int total = docs.Count * details.Count * repeats * profilesByModel.Values.Sum(p => p.Count);
+Console.WriteLine($"{docs.Count} document(s) x {models.Count} model(s) x {details.Count} detail level(s) x {repeats} run(s) = {total} run(s)");
+if (models.Any(m => profilesByModel[m].Count != profiles.Count))
+    Console.WriteLine($"Apple Foundation Models: using profiles at or below the reported {appleBridge!.ContextTokens}-token context.");
 using var stopAll = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopAll.Cancel(); Console.Error.WriteLine("\nStopping after the current call; writing partial results..."); };
 
@@ -67,7 +83,7 @@ int n = 0;
 try
 {
     foreach (var model in models)
-    foreach (var profile in profiles)
+    foreach (var profile in profilesByModel[model])
     foreach (var detail in details)
     {
         var provider = new AiProviderOptions
@@ -82,7 +98,9 @@ try
             Detail = detail,
         };
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(model.TimeoutSeconds) };
-        var extractor = new OpenAiCompatibleActionExtractor(http, provider, NullLogger<OpenAiCompatibleActionExtractor>.Instance);
+        IActionExtractor extractor = model.Provider.Equals("apple-foundation-models", StringComparison.OrdinalIgnoreCase)
+            ? new AppleFoundationModelsActionExtractor(appleBridge!, model.Model, provider)
+            : new OpenAiCompatibleActionExtractor(http, provider, NullLogger<OpenAiCompatibleActionExtractor>.Instance);
 
         foreach (var doc in docs)
         for (int r = 1; r <= repeats; r++)
@@ -98,6 +116,7 @@ try
     }
 }
 catch (OperationCanceledException) { }
+finally { if (appleBridge is not null) await appleBridge.DisposeAsync(); }
 
 Directory.CreateDirectory(opts.OutDir);
 var stamp = report.StartedAt.ToLocalTime().ToString("yyyyMMdd-HHmmss");
@@ -109,6 +128,16 @@ File.WriteAllText(csvPath, Reporting.ToCsv(report));
 Reporting.PrintSummary(report, opts.BaselinePath);
 Console.WriteLine($"\nWrote {jsonPath}\n      {csvPath}");
 return report.Runs.Any(r => !r.Succeeded) ? 1 : 0;
+
+static string FindAppleBridgePackage()
+{
+    for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d is not null; d = d.Parent)
+    {
+        var path = Path.Combine(d.FullName, "tools", "Actynote.Bench", "AppleFoundationBridge");
+        if (Directory.Exists(path)) return path;
+    }
+    throw new DirectoryNotFoundException("Could not find tools/Actynote.Bench/AppleFoundationBridge from the current directory.");
+}
 
 static async Task<RunResult> RunOneAsync(string doc, IReadOnlyList<Segment> segments, string model, string profile, ExtractionDetail detail, int repeat,
     IActionExtractor extractor, int timeoutMinutes, MergeLevel mergeLevel, CancellationToken stop)
