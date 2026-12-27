@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\core\Actynote.Core.csproj" />
     <ProjectReference Include="..\..\data\Actynote.Data.csproj" />
+    <ProjectReference Include="..\..\web\Actynote.Web.csproj" />
   </ItemGroup>
 
 </Project>

@@ -340,6 +340,11 @@ dotnet test
 dotnet ef migrations add <Name> --project data/Actynote.Data.csproj --startup-project web/Actynote.Web.csproj
 ```
 
+The PostgreSQL integration test is skipped unless `ACTYNOTE_TEST_POSTGRES` is set to a
+test database connection string. It creates and drops a temporary schema, so the database
+user must be allowed to create schemas. For example, set that variable in your shell and run
+`dotnet test tests/Actynote.Core.Tests/Actynote.Core.Tests.csproj`. Use a test database, not production.
+
 ### Benchmarking models and window sizes
 
 `tools/Actynote.Bench` runs the extraction pipeline over the documents in `samples/` (text, Markdown,
