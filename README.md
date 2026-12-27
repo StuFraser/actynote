@@ -302,6 +302,11 @@ The front end finds the API through `blazor/wwwroot/appsettings.json` (`ApiBaseU
 
 ## API
 
+Browsing to the API host's root redirects to the Swagger UI at `/swagger`, and the OpenAPI
+document is at `/swagger/v1/swagger.json`. Both are publicly accessible in all environments;
+API operations still require authentication. In Swagger UI, use **Authorize** to enter an
+Entra access token for the API. In local dev authentication mode, no token is needed.
+
 Every endpoint requires sign-in: a valid access token from the configured Entra tenant (scope `access_as_user`), otherwise 401.
 All data (workspaces, notes, AI providers) belongs to the signed-in user; other users' data returns 404. For local work without
 sign-in, set `Auth__Mode=Dev` (a fixed fake user, no tokens; the API refuses to start with it outside Development) and leave the

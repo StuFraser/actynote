@@ -9,6 +9,7 @@ using Actynote.Web.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -65,11 +66,38 @@ builder.Services.AddScoped<ExtractionRunner>();
 builder.Services.AddSingleton<QueuedExtractionWorker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<QueuedExtractionWorker>());
 builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Actynote API", Version = "v1" });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Enter an Entra access token for the Actynote API."
+    });
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = Array.Empty<string>()
+    });
+});
 
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
     ?? (builder.Environment.IsDevelopment() ? ["http://localhost:5189"] : []);
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/" && (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)))
+    {
+        context.Response.Redirect($"{context.Request.PathBase}/swagger");
+        return;
+    }
+    await next();
+});
+app.UseSwagger();
+app.UseSwaggerUI();
 app.UseCors();
 app.UseMiddleware<ApiAuthenticationMiddleware>();
 app.MapControllers();
