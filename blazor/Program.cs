@@ -28,7 +28,7 @@ if (auth.IsEnabled)
     {
         options.ProviderOptions.Authentication.Authority = auth.ResolvedAuthority;
         options.ProviderOptions.Authentication.ClientId = auth.ClientId!;
-        options.ProviderOptions.Authentication.PostLogoutRedirectUri = "/";
+        options.ProviderOptions.Authentication.PostLogoutRedirectUri = builder.HostEnvironment.BaseAddress;
         options.ProviderOptions.DefaultAccessTokenScopes.Add(auth.ApiScope!);
         options.ProviderOptions.LoginMode = "redirect";
         // Keep tokens across tabs and browser restarts (the default, sessionStorage, forces a fresh sign-in each time).
