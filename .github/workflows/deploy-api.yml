@@ -33,6 +33,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet tool restore --tool-manifest dotnet-tools.json
+      - run: dotnet restore web/Actynote.Web.csproj
       - name: Apply database migrations
         env:
           ConnectionStrings__Postgres: ${{ secrets.POSTGRES_MIGRATION_CONNECTION }}
