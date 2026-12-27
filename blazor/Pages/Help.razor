@@ -77,6 +77,7 @@
             <p>
                 <strong>Cancel extraction</strong> stops the run within a few seconds. Your existing notes are not changed: new notes are only saved when a run finishes.
             </p>
+            <p>If the server restarts during an extraction, the run is marked interrupted. Start it again when the server is available.</p>
         </section>
 
         <section id="notes">
@@ -257,12 +258,13 @@
         <section id="ai">
             <h2>Setting up AI</h2>
             <p>
-                Actynote works with any service that speaks the OpenAI chat-completions API: local servers such as <strong>Ollama</strong> or <strong>LM Studio</strong>,
-                or hosted ones such as <strong>OpenAI</strong> and <strong>OpenRouter</strong>. Click <kbd>⚙</kbd> to manage them.
+                Actynote works with services that speak the OpenAI chat-completions API, such as <strong>OpenAI</strong> and <strong>OpenRouter</strong>.
+                When the API runs in Development, it can also connect to local servers such as <strong>Ollama</strong> or <strong>LM Studio</strong>. Click <kbd>⚙</kbd> to manage them.
             </p>
             <h3 id="ai-providers">Providers</h3>
             <ul>
-                <li><strong>Base URL</strong> must include the version path, usually <code>/v1</code> (for example <code>http://localhost:11434/v1</code>).</li>
+                <li><strong>Base URL</strong> must include the version path, usually <code>/v1</code>. A deployed API requires a public HTTPS address; local addresses such as <code>http://localhost:11434/v1</code> work only when the API runs in Development. Redirects are not followed.</li>
+                <li>A saved provider's URL cannot be changed. Add a new provider to use a different endpoint.</li>
                 <li><strong>API key</strong>: leave blank for local servers that don't need one. Keys are encrypted on the server and never shown again; use <em>Replace</em> or <em>Remove</em> to change one.</li>
                 <li><strong>Test connection</strong> checks the URL and key and lists the models the server offers.</li>
                 <li>Presets fill in the URL for common services.</li>
@@ -337,7 +339,7 @@
 
                 <dt>Test connection fails</dt>
                 <dd>Check the base URL ends in <code>/v1</code> (or your service's version path), that the server is reachable from the machine running the API (not just your browser), and the API key is right.
-                    Some services don't list their models; you can still type the model ID by hand.</dd>
+                    A deployed API requires a public HTTPS endpoint and does not follow redirects. Some services don't list their models; you can still type the model ID by hand.</dd>
 
                 <dt>Extraction failed, or "interrupted"</dt>
                 <dd>Read the message in the status line. "Interrupted" means the server stopped the job (for example a very long run timed out, or the API was shut down or crashed part-way). A run that loses its worker is marked failed after about a minute and a half. Your existing notes are not touched, so just run it again. If it keeps timing out, try a faster model or a shorter document.</dd>
@@ -365,7 +367,7 @@
         <section id="privacy">
             <h2>Your data</h2>
             <ul>
-                <li>The text you add is sent to the AI provider <em>you</em> configure for extraction. If that's a hosted service, your text leaves your network; use a local model for sensitive documents.</li>
+                <li>The text you add is sent to the AI provider <em>you</em> configure for extraction. If that's a hosted service, your text leaves your network. Local models are available when the API runs in Development.</li>
                 <li>Exports (email, Markdown, CSV and Excel) are built on your own computer: email goes through your mail program and files go to your downloads folder, never through Actynote's servers. What you send is up to you.</li>
                 <li>Documents, notes and categories are stored in the Actynote database. API keys are stored encrypted and are never sent back to the browser.</li>
             </ul>

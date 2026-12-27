@@ -46,7 +46,7 @@ There is a built-in **Help** page (the `?` in the top bar) written for end users
 
 ## Bring your own AI
 
-Actynote doesn't host a model. It talks to any **OpenAI-compatible
+Actynote doesn't host a model. It talks to an **OpenAI-compatible
 chat-completions endpoint**, so it works with Ollama, LM Studio, OpenAI, Azure OpenAI,
 OpenRouter and others. It only uses plain chat completions plus `response_format`, with
 no code specific to any one backend.
@@ -67,6 +67,13 @@ that reject the parameter; DeepSeek-R1 ignores it. API keys are encrypted at res
 never sent back to the browser. The model for each extraction is picked from a dropdown.
 
 Configure an AI provider and model in the app before running an extraction. There is no app-wide default or fallback model.
+
+In production, AI endpoints must use HTTPS and resolve only to public network addresses;
+redirects and URLs containing credentials are rejected. Local or private endpoints such as
+Ollama are available when the API runs in the Development environment. These rules apply
+to both model discovery and extraction. A provider's URL cannot be changed after it is
+created: add a new provider for a different endpoint. Testing an existing provider uses
+its saved URL; a saved key is never sent to a different URL.
 
 **Window size affects quality.** The context window you give a model decides how big each
 extraction window is, and smaller windows often surface more (and more detailed) notes at
@@ -103,8 +110,8 @@ LLMs are bad at counting characters, so the model never returns character positi
 Extraction runs **asynchronously**. `POST …/extract` returns `202`, a hosted background
 worker calls the model, and the front end polls the run until it finishes. A run can be
 cancelled (`POST /api/runs/{id}/cancel`). Notes are only written when a run finishes, so
-cancelling or failing never touches existing notes. The web host discovers persisted queued
-runs from PostgreSQL, so work can resume after an app restart.
+cancelling or failing never touches existing notes. Extractions can run concurrently.
+If the API restarts, unfinished runs are marked failed; start them again to retry.
 
 ## Duplicates and merging
 
@@ -160,10 +167,12 @@ API with its own background extraction worker, so deployment can use an App Serv
 that fits the stage of the project. An F1 plan may be suitable for an early, low-volume
 trial; its free-tier limits are not a promise of uninterrupted background processing.
 
-Extraction jobs are recorded in PostgreSQL, and queued work can be picked up by the web host after a restart.
+Extraction jobs are recorded in PostgreSQL. Unfinished jobs are marked failed on startup
+and are not retried automatically, avoiding accidental repeat AI requests and charges.
 The current worker runs in the web process, so long-running work still depends on that
 process staying available. Production use may call for an always-on paid plan or a separate
-durable worker. 
+durable worker. Startup recovery assumes a single API instance; do not run multiple instances
+without coordinating recovery and job ownership.
 
 ## Getting started
 
@@ -208,6 +217,9 @@ dotnet ef database update --project data/Actynote.Data.csproj --startup-project 
 
 `dotnet ef` reads the connection string from `local.settings.json`. A
 `ConnectionStrings__Postgres` environment variable, if set, takes precedence (useful in CI).
+The `RequireOwners` migration deletes ownerless workspaces, AI providers, AI models,
+integrations and note pushes (including dependent records where applicable) before making
+their owner columns required. Back up an existing database before applying migrations.
 
 ### 4. Sign-in (Microsoft Entra External ID)
 
