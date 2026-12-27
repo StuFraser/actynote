@@ -196,7 +196,6 @@ Then edit `local.settings.json`. AI providers and models are configured in the a
 | `Auth__Mode` | `Dev` | `Dev` = fake user, no sign-in (Development only). Leave unset (Entra) once the app registrations exist; see [Sign-in](#4-sign-in-microsoft-entra-external-id) |
 | `Auth__TenantId`, `Auth__ClientId` | *(GUIDs)* | Entra mode only: your tenant and the **API** app registration. `Auth__Audience` is an optional extra accepted audience |
 | `Auth__Authority` | `https://<name>.ciamlogin.com/<tenant-id>/v2.0` | Entra External ID only. Where the API loads signing keys and the expected issuer from. Leave empty for a workforce tenant |
-| `Auth__ClaimOrphanedData` | `true` / `false` | One-off: the first *new* user to sign in takes over rows created before auth existed (otherwise they are invisible to everyone). Turn on for that first sign-in, then off |
 | `Encryption__Key` | *(32 random bytes, base64)* | `openssl rand -base64 32`. Needed to store API keys; back it up, as losing it makes stored keys unreadable |
 | `Cors__Origins__0` | `http://localhost:5189` | Allowed Blazor origin; configure additional indexed values for more origins |
 

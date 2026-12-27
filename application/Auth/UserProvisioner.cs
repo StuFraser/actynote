@@ -1,12 +1,11 @@
 using Actynote.Data;
 using Actynote.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace Actynote.Application.Auth;
 
 /// <summary>Maps a verified identity to its <see cref="AppUser"/> row, creating it on first sign-in.</summary>
-public sealed class UserProvisioner(ActynoteDbContext db, IOptions<AuthOptions> options)
+public sealed class UserProvisioner(ActynoteDbContext db)
 {
     private static readonly TimeSpan SeenInterval = TimeSpan.FromMinutes(10);
 
@@ -34,7 +33,6 @@ public sealed class UserProvisioner(ActynoteDbContext db, IOptions<AuthOptions> 
                 user = await FindAsync(identity, ct) ?? throw new InvalidOperationException("User row could not be created.");
                 return user.Id;
             }
-            if (options.Value.ClaimOrphanedData) await ClaimOrphanedAsync(user.Id, ct);
             return user.Id;
         }
 
@@ -51,14 +49,6 @@ public sealed class UserProvisioner(ActynoteDbContext db, IOptions<AuthOptions> 
 
     private Task<AppUser?> FindAsync(AuthenticatedUser identity, CancellationToken ct) =>
         db.AppUsers.FirstOrDefaultAsync(u => u.TenantId == identity.TenantId && u.ObjectId == identity.ObjectId, ct);
-
-    /// <summary>Hands every ownerless row (data from before sign-in existed) to <paramref name="userId"/>.</summary>
-    public async Task ClaimOrphanedAsync(Guid userId, CancellationToken ct)
-    {
-        await db.Workspaces.IgnoreQueryFilters().Where(w => w.OwnerId == null).ExecuteUpdateAsync(s => s.SetProperty(w => w.OwnerId, userId), ct);
-        await db.AiProviders.IgnoreQueryFilters().Where(p => p.OwnerId == null).ExecuteUpdateAsync(s => s.SetProperty(p => p.OwnerId, userId), ct);
-        await db.AiModels.IgnoreQueryFilters().Where(m => m.OwnerId == null).ExecuteUpdateAsync(s => s.SetProperty(m => m.OwnerId, userId), ct);
-    }
 
     private static string? Clip(string? s) => s is null ? null : s.Length <= 200 ? s : s[..200];
 }

@@ -8,7 +8,6 @@
     "Auth__Authority": "<optional; Entra External ID: https://<name>.ciamlogin.com/<tenant-id>/v2.0. Leave empty for a workforce tenant>",
     "Auth__ClientId": "<application (client) id of the Actynote API app registration>",
     "Auth__Audience": "",
-    "Auth__ClaimOrphanedData": "false",
     "Encryption__Key": "<32 random bytes, base64: openssl rand -base64 32>",
     "Trello__ClientId": "<optional: client id of the Trello Power-Up OAuth 2.0 app (public client, callback URL = <front end origin>/trello-callback.html); enables Connect with Trello>",
     "Trello__ClientSecret": "",

@@ -12,7 +12,7 @@ namespace Actynote.Data.Entities;
 public class Workspace
 {
     public Guid Id { get; set; }
-    /// <summary>The signed-in user who owns this workspace. Stamped on save; null only on rows that pre-date auth (invisible to everyone until claimed).</summary>
+    /// <summary>The signed-in user who owns this workspace. Stamped on save; legacy ownerless rows are invisible to users.</summary>
     public Guid? OwnerId { get; set; }
     public required string Title { get; set; }
     /// <summary>Short lookup code (bare; shown as W-xxxxxx). Assigned at creation, never changes, unique.</summary>

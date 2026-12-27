@@ -77,6 +77,7 @@ public class ActynoteDbContext(DbContextOptions<ActynoteDbContext> options) : Db
 
         b.Entity<Workspace>(e =>
         {
+            e.Property(x => x.OwnerId).IsRequired();
             e.Property(x => x.Title).HasMaxLength(200);
             e.Property(x => x.Code).HasMaxLength(8);
             e.HasIndex(x => x.Code).IsUnique();
@@ -149,6 +150,7 @@ public class ActynoteDbContext(DbContextOptions<ActynoteDbContext> options) : Db
 
         b.Entity<AiProvider>(e =>
         {
+            e.Property(x => x.OwnerId).IsRequired();
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.BaseUrl).HasMaxLength(500);
             e.Property(x => x.ApiKeyEncrypted).HasMaxLength(4000);
@@ -158,6 +160,7 @@ public class ActynoteDbContext(DbContextOptions<ActynoteDbContext> options) : Db
 
         b.Entity<AiModel>(e =>
         {
+            e.Property(x => x.OwnerId).IsRequired();
             e.Property(x => x.ModelId).HasMaxLength(200);
             e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.ResponseFormat).HasConversion<string>().HasMaxLength(16);
@@ -171,6 +174,7 @@ public class ActynoteDbContext(DbContextOptions<ActynoteDbContext> options) : Db
 
         b.Entity<Integration>(e =>
         {
+            e.Property(x => x.OwnerId).IsRequired();
             e.Property(x => x.Name).HasMaxLength(100);
             e.Property(x => x.Platform).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.SecretsEncrypted).HasMaxLength(8000);
@@ -180,6 +184,7 @@ public class ActynoteDbContext(DbContextOptions<ActynoteDbContext> options) : Db
 
         b.Entity<NotePush>(e =>
         {
+            e.Property(x => x.OwnerId).IsRequired();
             e.Property(x => x.ExternalId).HasMaxLength(200);
             e.Property(x => x.ExternalUrl).HasMaxLength(1000);
             e.Property(x => x.ItemType).HasMaxLength(200);

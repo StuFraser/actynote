@@ -38,12 +38,6 @@ public sealed class AuthOptions
     /// <summary>Delegated scope the token must carry (the <c>scp</c> claim).</summary>
     public string RequiredScope { get; set; } = "access_as_user";
 
-    /// <summary>
-    /// One-off migration aid: when a user signs in for the first time, rows that pre-date auth (no owner) are handed to them.
-    /// Switch on for the first real sign-in, then off again.
-    /// </summary>
-    public bool ClaimOrphanedData { get; set; }
-
     /// <summary>The problems with this configuration, or an empty list when it is usable in the given environment.</summary>
     public IReadOnlyList<string> Validate(bool isDevelopment)
     {
