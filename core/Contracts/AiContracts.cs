@@ -106,6 +106,7 @@ public static class AiValidation
         if (n.Length == 0) return "Base URL is required.";
         if (!Uri.TryCreate(n, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return "Base URL must be an absolute http(s) URL.";
+        if (!string.IsNullOrEmpty(uri.UserInfo)) return "Base URL must not contain credentials.";
         if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
             return "Base URL must not contain a query string or fragment.";
         if (uri.AbsolutePath is "" or "/")

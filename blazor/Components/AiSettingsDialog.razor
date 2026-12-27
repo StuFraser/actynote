@@ -101,7 +101,7 @@
             <input id="p-name" type="text" maxlength="@AiValidation.MaxName" @bind="_pName" @bind:event="oninput" disabled="@_busy" placeholder="e.g. Home Ollama" />
 
             <label for="p-url">Base URL <span class="muted small">(include /v1)</span></label>
-            <input id="p-url" type="text" @bind="_pUrl" @bind:event="oninput" disabled="@_busy" placeholder="http://localhost:11434/v1" />
+            <input id="p-url" type="text" @bind="_pUrl" @bind:event="oninput" disabled="@(_busy || _editingProvider is not null)" placeholder="http://localhost:11434/v1" />
             <p class="muted small">HTTPS is recommended to protect your documents and API key while they travel to the provider. HTTP connections can be observed or altered by someone who can access the network path.</p>
 
             <label for="p-key">API key</label>

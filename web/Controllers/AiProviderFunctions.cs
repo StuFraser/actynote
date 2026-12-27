@@ -13,8 +13,7 @@ namespace Actynote.Web.Controllers;
 
 [ApiController]
 [Route("api")]
-// Providers and models belong to the signed-in user (query filters); see AuthMiddleware. Still to do before hosting: the SSRF guard
-// on /ai/discover and extraction URLs (block loopback/private/metadata addresses), and per-user caps.
+// Providers and models belong to the signed-in user (query filters); see AuthMiddleware.
 public sealed class AiProviderFunctions(ActynoteDbContext db, SecretProtector secrets, IHttpClientFactory httpFactory) : ControllerBase
 {
     [HttpGet("ai/providers")]
@@ -163,10 +162,16 @@ public sealed class AiProviderFunctions(ActynoteDbContext db, SecretProtector se
         if (AiValidation.BaseUrlError(body.BaseUrl) is { } urlError) return new OkObjectResult(new DiscoverModelsResponse(false, [], urlError));
 
         string? key = body.ApiKey;
-        if (key is null && body.ProviderId is Guid pid)
+        var baseUrl = AiValidation.NormaliseBaseUrl(body.BaseUrl);
+        if (body.ProviderId is Guid pid)
         {
-            var stored = await db.AiProviders.AsNoTracking().Where(p => p.Id == pid).Select(p => p.ApiKeyEncrypted).FirstOrDefaultAsync(ct);
-            try { if (!string.IsNullOrEmpty(stored)) key = secrets.Unprotect(stored); }
+            var provider = await db.AiProviders.AsNoTracking().Where(p => p.Id == pid)
+                .Select(p => new { p.BaseUrl, p.ApiKeyEncrypted }).FirstOrDefaultAsync(ct);
+            if (provider is null) return NotFound();
+            if (!string.Equals(baseUrl, AiValidation.NormaliseBaseUrl(provider.BaseUrl), StringComparison.OrdinalIgnoreCase))
+                return new BadRequestObjectResult("The URL must match the saved provider. Add a new provider for a different endpoint.");
+            baseUrl = provider.BaseUrl;
+            try { if (key is null && !string.IsNullOrEmpty(provider.ApiKeyEncrypted)) key = secrets.Unprotect(provider.ApiKeyEncrypted); }
             catch (SecretProtectionException ex) { return new OkObjectResult(new DiscoverModelsResponse(false, [], ex.Message)); }
         }
 
@@ -174,7 +179,7 @@ public sealed class AiProviderFunctions(ActynoteDbContext db, SecretProtector se
         {
             var http = httpFactory.CreateClient("ai");
             http.Timeout = TimeSpan.FromSeconds(15);
-            using var request = new HttpRequestMessage(HttpMethod.Get, AiValidation.NormaliseBaseUrl(body.BaseUrl) + "/models");
+            using var request = new HttpRequestMessage(HttpMethod.Get, baseUrl + "/models");
             if (!string.IsNullOrEmpty(key)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             using var response = await http.SendAsync(request, ct);
             var raw = await response.Content.ReadAsStringAsync(ct);

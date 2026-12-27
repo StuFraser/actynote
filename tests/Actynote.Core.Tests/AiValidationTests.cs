@@ -13,6 +13,7 @@ public class AiValidationTests
     [InlineData("host:11434/v1", false)]
     [InlineData("ftp://host/v1", false)]
     [InlineData("http://host/v1?x=1", false)]
+    [InlineData("https://user:password@host/v1", false)]
     [InlineData("", false)]
     public void BaseUrlRules(string url, bool ok) => Assert.Equal(ok, AiValidation.BaseUrlError(url) is null);
 

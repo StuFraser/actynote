@@ -45,6 +45,15 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddDbContext<ActynoteDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.AddSingleton(new SecretProtector(builder.Configuration["Encryption:Key"] ?? builder.Configuration["Encryption__Key"]));
 builder.Services.AddHttpClient();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddHttpClient("ai").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+else
+{
+    builder.Services.AddTransient<AiEndpointPolicy>();
+    builder.Services.AddHttpClient("ai")
+        .AddHttpMessageHandler<AiEndpointPolicy>()
+        .ConfigurePrimaryHttpMessageHandler(() => WebhookTarget.CreateHandler());
+}
 builder.Services.AddHttpClient(AzureDevOpsTarget.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient(WebhookTarget.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => WebhookTarget.CreateHandler());
 builder.Services.AddSingleton<IExportTarget, AzureDevOpsTarget>();
