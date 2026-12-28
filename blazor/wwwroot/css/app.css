@@ -558,12 +558,12 @@ h2 .code-chip { margin-left: 8px; vertical-align: middle; font-weight: 400; }
 .feedback-page h1 { text-align: center; font-size: 2rem; margin-bottom: .75rem; }
 .feedback-page > p { text-align: center; line-height: 1.6; max-width: 520px; margin: 0 auto 2rem; color: var(--color-text-muted); }
 .feedback-page form { display: flex; flex-direction: column; gap: 1.25rem; }
-.feedback-section { padding: 1.5rem; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.feedback-section { min-width: 0; }
 .feedback-section h2 { margin: 0 0 1rem; font-size: 1.1rem; }
 .feedback-categories { display: flex; gap: .75rem; }
 .feedback-page .feedback-chip { flex: 1; padding: .8rem; border: 1px solid var(--color-border); border-radius: 8px; background: transparent; color: var(--color-text); font-weight: 600; }
 .feedback-page .feedback-chip.selected { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-primary-strong); }
-.feedback-section textarea { display: block; width: 100%; min-height: 150px; padding: .9rem; resize: vertical; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; }
+.feedback-section textarea { box-sizing: border-box; display: block; width: 100%; min-height: 150px; padding: .9rem; resize: vertical; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; }
 .feedback-count { display: block; text-align: right; color: var(--color-text-muted); font-size: .8rem; margin-top: .4rem; }
 .feedback-page .feedback-submit { width: 100%; padding: 1rem; border: 0; border-radius: 8px; background: var(--color-primary-strong); color: var(--color-surface); font-weight: 700; font-size: 1rem; }
 .feedback-page .feedback-submit:disabled { opacity: .55; }
