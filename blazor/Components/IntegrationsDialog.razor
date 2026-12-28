@@ -116,7 +116,7 @@
                     @if (!OAuthConfigured)
                     {
                         <p class="warning error">
-                            @_def.Name is not available yet. Please contact the Actynote administrator to enable this connection.
+                            @( !IsPlanner && _trelloInfoFailed ? "Could not check Trello availability. Check your connection and try again." : $"{_def.Name} is not available yet. Please contact the Actynote administrator to enable this connection." )
                         </p>
                     }
                     else if (string.IsNullOrWhiteSpace(_name))
@@ -166,6 +166,7 @@
 
     // Trello "Connect": the PKCE verifier and state live only here, for the one sign-in in progress.
     private TrelloConnectInfoDto _trello = new(false, null);
+    private bool _trelloInfoFailed;
     private PlannerConnectInfoDto _planner = new(false, null);
     private bool IsPlanner => _def?.Platform == IntegrationPlatform.Planner;
     private bool OAuthConfigured => IsPlanner ? _planner.Configured : _trello.Configured;
@@ -177,7 +178,7 @@
     protected override async Task OnInitializedAsync()
     {
         _self = DotNetObjectReference.Create(this);
-        try { _trello = await Api.GetTrelloConnectInfoAsync(_cts.Token); } catch (ApiException) { /* Connect stays disabled with an explanation */ }
+        try { _trello = await Api.GetTrelloConnectInfoAsync(_cts.Token); } catch (Exception) { _trelloInfoFailed = true; }
         try { _planner = await Api.GetPlannerConnectInfoAsync(_cts.Token); } catch (ApiException) { }
         await Reload();
         _loading = false;
