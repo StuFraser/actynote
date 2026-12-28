@@ -1,0 +1,49 @@
+@page "/feedback"
+@using Microsoft.AspNetCore.Authorization
+@attribute [AllowAnonymous]
+@inject FeedbackClient FeedbackClient
+
+<PageTitle>Feedback · Actynote</PageTitle>
+
+<div class="feedback-page">
+    @if (_sent)
+    {
+        <h1>Thanks for the feedback</h1>
+        <p>Your message was posted.</p>
+        <a class="button primary" href="">Return home</a>
+    }
+    else
+    {
+        <h1>Feedback</h1>
+        <p>Ideas, bug reports and questions are welcome. Your message will be posted publicly and anonymously as a GitHub Discussion. Please don't include private information.</p>
+        <form @onsubmit="Submit" @onsubmit:preventDefault="true">
+            <label for="feedback-category">Category</label>
+            <select id="feedback-category" @bind="_category" required disabled="@_busy">
+                <option value="">Choose a category</option>
+                <option value="Ideas">Ideas</option>
+                <option value="Feedback">Feedback</option>
+            </select>
+            <label for="feedback-message">Your message</label>
+            <textarea id="feedback-message" @bind="_message" @bind:event="oninput" maxlength="4000" required rows="8" disabled="@_busy"></textarea>
+            <span class="muted small">@_message.Length / 4,000 characters</span>
+            <div class="feedback-honeypot" aria-hidden="true"><label for="feedback-website">Website</label><input id="feedback-website" @bind="_website" tabindex="-1" autocomplete="off" /></div>
+            @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+            <button class="primary" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(_category) || string.IsNullOrWhiteSpace(_message))">@(_busy ? "Sending…" : "Submit feedback")</button>
+        </form>
+    }
+</div>
+
+@code {
+    private string _category = "", _message = "", _website = "";
+    private string? _error;
+    private bool _busy, _sent;
+    private async Task Submit()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_category) || string.IsNullOrWhiteSpace(_message)) return;
+        _busy = true;
+        _error = null;
+        try { await FeedbackClient.SubmitAsync(_category, _message.Trim(), _website); _sent = true; }
+        catch (Exception) { _error = "Couldn't send your feedback. Please try again later."; }
+        finally { _busy = false; }
+    }
+}

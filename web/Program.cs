@@ -7,6 +7,7 @@ using Actynote.Data.Security;
 using Actynote.Web.Controllers;
 using Actynote.Web.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.OpenApi.Models;
@@ -45,6 +46,18 @@ var connectionString = builder.Configuration.GetConnectionString("Postgres")
 builder.Services.AddDbContext<ActynoteDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.AddSingleton(new SecretProtector(builder.Configuration["Encryption:Key"] ?? builder.Configuration["Encryption__Key"]));
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient("GitHub", c =>
+{
+    c.BaseAddress = new Uri("https://api.github.com/");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Actynote-Feedback");
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<IGitHubDiscussionsService, GitHubDiscussionsService>();
+builder.Services.AddRateLimiter(options => options.AddFixedWindowLimiter("feedback", limiter =>
+{
+    limiter.PermitLimit = 10;
+    limiter.Window = TimeSpan.FromMinutes(1);
+    limiter.QueueLimit = 0;
+}));
 if (builder.Environment.IsDevelopment())
     builder.Services.AddHttpClient("ai").ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 else
@@ -108,6 +121,7 @@ app.Use(async (context, next) =>
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
+app.UseRateLimiter();
 app.UseMiddleware<ApiAuthenticationMiddleware>();
 app.MapControllers();
 app.Run();
@@ -116,6 +130,11 @@ public sealed class ApiAuthenticationMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, IRequestAuthenticator authenticator, UserProvisioner users, ActynoteDbContext db)
     {
+        if (context.Request.Path.Equals("/api/feedback", StringComparison.OrdinalIgnoreCase) && HttpMethods.IsPost(context.Request.Method))
+        {
+            await next(context);
+            return;
+        }
         var result = await authenticator.AuthenticateAsync(context.Request.Headers.Authorization.ToString(), context.RequestAborted);
         if (!result.Succeeded)
         {

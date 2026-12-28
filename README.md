@@ -289,6 +289,15 @@ unless you choose to push it again. What each one needs:
 
 Webhook requests are one `POST` per note. The JSON envelope has `id`, `type` (`action_item.exported`), `version` (`1`), `created_at`, and `data` containing `workspace` and `action_item`. `source_quote` is `null` unless **Include the source quote** is selected. Headers are `X-Actynote-Event`, `X-Actynote-Delivery`, `Idempotency-Key`, `X-Actynote-Timestamp` (Unix seconds), and `X-Actynote-Signature`. The signature is `v1=` plus lowercase hex HMAC-SHA256 of the UTF-8 signing secret over `<timestamp>.<exact request body bytes>`. Receivers should compare signatures in constant time, reject timestamps outside their replay window (for example, five minutes), and deduplicate by delivery ID. A 2xx response marks that note delivered; other responses are reported as failures. Delivery is manual and at-most-once per push attempt; automatic retries and event subscriptions are not included.
 
+**Enabling Trello** (once per Actynote installation, by the operator):
+
+1. Create and configure the Actynote Trello OAuth application/Power-Up with Trello, allowing the scopes `read:board:trello`, `write:board:trello` and `offline_access`.
+2. Register the exact deployed frontend callback URL, including any base path: `<front end base URL>/trello-callback.html`.
+3. Set `Trello__ClientId` in the API host's application settings to that application's client ID. Set `Trello__ClientSecret` only if the registration requires one. Restart the API if needed.
+4. Each user can then select **Connect with Trello** and approve access to their own account. They do not need to configure the application or know the client ID.
+
+**Feedback:** Enable Discussions on the GitHub repository and create the `Ideas` and `Feedback` discussion categories. Configure `Feedback__GitHubToken` on the API host with a GitHub token that can write discussions on the repository. The default repository is `StuFraser/actynote`; self-hosters can set `Feedback__RepositoryOwner` and `Feedback__RepositoryName`. Feedback is public and posted under the token owner's account; the form warns users not to include private information. The token stays on the API server. Without it, submissions report an error.
+
 **Registering the Planner app** (once per Actynote installation, in any Entra tenant):
 
 1. Entra admin centre → App registrations → New. Supported account types: **Accounts in any

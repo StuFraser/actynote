@@ -48,6 +48,7 @@ else
     builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(apiBase) });
 }
 
+builder.Services.AddScoped(_ => new FeedbackClient(new HttpClient { BaseAddress = new Uri(apiBase) }));
 builder.Services.AddScoped<ActynoteApi>();
 builder.Services.AddScoped<AiSettingsState>();
 builder.Services.AddScoped<LookupRequestState>();

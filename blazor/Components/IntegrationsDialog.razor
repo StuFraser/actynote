@@ -116,8 +116,7 @@
                     @if (!OAuthConfigured)
                     {
                         <p class="warning error">
-                            Actynote isn't set up for @_def.Name yet. Whoever runs it needs to set <code>@OAuthSetting</code>
-                            (@(IsPlanner ? "the application id of the Microsoft Entra app registration" : "the OAuth client id of the Trello Power-Up")).
+                            @_def.Name is not available yet. Please contact the Actynote administrator to enable this connection.
                         </p>
                     }
                     else if (string.IsNullOrWhiteSpace(_name))
@@ -171,7 +170,6 @@
     private bool IsPlanner => _def?.Platform == IntegrationPlatform.Planner;
     private bool OAuthConfigured => IsPlanner ? _planner.Configured : _trello.Configured;
     private string ProviderName => IsPlanner ? "Microsoft" : "Trello";
-    private string OAuthSetting => IsPlanner ? "Planner__ClientId" : "Trello__ClientId";
     private DotNetObjectReference<IntegrationsDialog>? _self;
     private bool _connecting;
     private string _verifier = "", _state = "", _redirect = "";
@@ -264,7 +262,7 @@
     {
         _error = null;
         var clientId = IsPlanner ? _planner.ClientId : _trello.ClientId;
-        if (string.IsNullOrEmpty(clientId)) { _error = $"Actynote isn't set up for {_def!.Name} yet ({OAuthSetting})."; return; }
+        if (string.IsNullOrEmpty(clientId)) { _error = $"{_def!.Name} is not available yet. Please contact the Actynote administrator."; return; }
         _verifier = Pkce.NewVerifier();
         _state = Pkce.NewState();
         _redirect = Navigation.BaseUri + TrelloAuth.CallbackPage;   // one callback page serves every provider
